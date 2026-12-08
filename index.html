@@ -1027,14 +1027,10 @@
       const dados = event.data;
       if (!dados || dados.tipo !== 'oscar-voto-resposta') return;
 
-      // Aceita somente mensagens vindas do iframe de comunicação e de domínios
-      // oficiais usados pelo Google Apps Script (incluindo o domínio de redirecionamento).
-      const frameResposta = document.getElementById('oscar-voto-frame');
-      if (!frameResposta || event.source !== frameResposta.contentWindow) {
-        console.warn('Resposta ignorada: a mensagem não veio do iframe de comunicação.');
-        return;
-      }
-
+      // O HtmlService pode executar a resposta em um frame interno do Google.
+      // Por isso, não comparamos event.source com contentWindow do iframe externo:
+      // essa comparação rejeita respostas legítimas em alguns navegadores.
+      // A validação da origem HTTPS do Google Apps Script é feita abaixo.
       let origemAppsScript = false;
       try {
         const urlOrigem = new URL(event.origin);
@@ -1332,7 +1328,12 @@
 
       document.body.appendChild(formulario);
       formulario.submit();
-      formulario.remove();
+      // Não remova o formulário imediatamente: alguns navegadores móveis podem
+      // cancelar ou interromper a navegação do formulário para o iframe.
+      // A remoção tardia evita interferir no POST e não afeta o conteúdo enviado.
+      window.setTimeout(function() {
+        if (formulario.parentNode) formulario.parentNode.removeChild(formulario);
+      }, 30000);
     }
 
     // Envia uma operação de criação/edição/exclusão/reordenação ao Google Apps Script.
