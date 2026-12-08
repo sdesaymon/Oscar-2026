@@ -13,6 +13,8 @@
   <script src="https://unpkg.com/lucide@latest"></script>
   <!-- Confetes para o momento da revelação -->
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
+  <!-- Conversão de fotos HEIC/HEIF para JPEG no próprio navegador -->
+  <script src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
 
   <script>
     tailwind.config = {
@@ -268,7 +270,7 @@
                 <label class="text-sm font-medium text-stone-200">
                   Registro Fotográfico (Antes e Depois)
                 </label>
-                <span class="text-xs text-stone-400">JPG, PNG ou WEBP</span>
+                <span class="text-xs text-stone-400">JPG, PNG, WEBP ou HEIC</span>
               </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -278,7 +280,7 @@
                   type="file"
                   id="foto-antes"
                   name="foto_antes"
-                  accept="image/*"
+                  accept="image/*,.heic,.heif"
                   class="hidden"
                   onchange="previewImage(this, 'preview-antes', 'placeholder-antes', 'btn-remove-antes')"
                 />
@@ -321,7 +323,7 @@
                   type="file"
                   id="foto-depois"
                   name="foto_depois"
-                  accept="image/*"
+                  accept="image/*,.heic,.heif"
                   class="hidden"
                   onchange="previewImage(this, 'preview-depois', 'placeholder-depois', 'btn-remove-depois')"
                 />
@@ -361,27 +363,40 @@
           </div>
 
           <script>
-            function previewImage(input, previewId, placeholderId, removeBtnId) {
+            async function previewImage(input, previewId, placeholderId, removeBtnId) {
               const file = input.files && input.files[0];
               if (!file) return;
-              if (!file.type.startsWith('image/')) {
+              const ehHeic = ehArquivoHeic(file);
+              if (!ehHeic && file.type && !file.type.startsWith('image/')) {
                 input.value = '';
                 showToast('Selecione um arquivo de imagem válido.', 'error');
                 return;
               }
 
-              const reader = new FileReader();
-              reader.onload = function (e) {
-                const preview = document.getElementById(previewId);
-                const placeholder = document.getElementById(placeholderId);
-                const removeBtn = document.getElementById(removeBtnId);
+              try {
+                let arquivoPreview = file;
+                if (ehHeic) {
+                  arquivoPreview = await converterHeicParaJpeg(file);
+                }
+                const reader = new FileReader();
+                reader.onload = function (e) {
+                  const preview = document.getElementById(previewId);
+                  const placeholder = document.getElementById(placeholderId);
+                  const removeBtn = document.getElementById(removeBtnId);
 
-                preview.src = e.target.result;
-                preview.classList.remove('hidden');
-                placeholder.classList.add('hidden');
-                removeBtn.classList.remove('hidden');
-              };
-              reader.readAsDataURL(file);
+                  preview.src = e.target.result;
+                  preview.classList.remove('hidden');
+                  placeholder.classList.add('hidden');
+                  removeBtn.classList.remove('hidden');
+                };
+                reader.onerror = function () {
+                  showToast('Não foi possível gerar a prévia desta foto.', 'error');
+                };
+                reader.readAsDataURL(arquivoPreview);
+              } catch (erro) {
+                console.error('Falha ao preparar prévia da foto:', erro);
+                showToast(erro.message || 'Não foi possível abrir esta foto HEIC.', 'error');
+              }
             }
 
             function removeImage(inputId, previewId, placeholderId, removeBtnId) {
@@ -1012,11 +1027,23 @@
       const dados = event.data;
       if (!dados || dados.tipo !== 'oscar-voto-resposta') return;
 
+      // Aceita somente mensagens vindas do iframe de comunicação e de domínios
+      // oficiais usados pelo Google Apps Script (incluindo o domínio de redirecionamento).
+      const frameResposta = document.getElementById('oscar-voto-frame');
+      if (!frameResposta || event.source !== frameResposta.contentWindow) {
+        console.warn('Resposta ignorada: a mensagem não veio do iframe de comunicação.');
+        return;
+      }
+
       let origemAppsScript = false;
       try {
         const urlOrigem = new URL(event.origin);
-        origemAppsScript = urlOrigem.protocol === 'https:' &&
-          urlOrigem.hostname.endsWith('-script.googleusercontent.com');
+        const host = urlOrigem.hostname.toLowerCase();
+        origemAppsScript = urlOrigem.protocol === 'https:' && (
+          host === 'script.google.com' ||
+          host === 'script.googleusercontent.com' ||
+          host.endsWith('-script.googleusercontent.com')
+        );
       } catch (erro) {
         origemAppsScript = false;
       }
@@ -1463,32 +1490,99 @@
       lucide.createIcons();
     }
 
+    // Identifica HEIC/HEIF mesmo quando o iPhone não informa o MIME corretamente.
+    function ehArquivoHeic(file) {
+      const tipo = (file.type || '').toLowerCase();
+      const nome = (file.name || '').toLowerCase();
+      return tipo.includes('heic') || tipo.includes('heif') || /\.(heic|heif)$/.test(nome);
+    }
+
+    // Converte HEIC/HEIF para JPEG no navegador, antes da prévia e do envio.
+    async function converterHeicParaJpeg(file) {
+      if (typeof heic2any !== 'function') {
+        throw new Error('O conversor de fotos HEIC não carregou. Verifique sua conexão e tente novamente.');
+      }
+      const convertido = await heic2any({
+        blob: file,
+        toType: 'image/jpeg',
+        quality: 0.85
+      });
+      const blobJpeg = Array.isArray(convertido) ? convertido[0] : convertido;
+      if (!(blobJpeg instanceof Blob) || !blobJpeg.size) {
+        throw new Error('Não foi possível converter esta foto HEIC. Tente selecionar outra imagem.');
+      }
+      return new Blob([blobJpeg], { type: 'image/jpeg' });
+    }
+
+    // Decodifica imagens em navegadores modernos e mantém uma alternativa para
+    // Safari/iOS que não ofereça createImageBitmap ou falhe ao ler determinado formato.
+    async function decodificarImagemParaCanvas(file) {
+      if (typeof createImageBitmap === 'function') {
+        try {
+          const bitmap = await createImageBitmap(file);
+          return {
+            imagem: bitmap,
+            largura: bitmap.width,
+            altura: bitmap.height,
+            limpar: function() { if (typeof bitmap.close === 'function') bitmap.close(); }
+          };
+        } catch (erroBitmap) {
+          console.warn('createImageBitmap não conseguiu ler a foto; tentando alternativa compatível.', erroBitmap);
+        }
+      }
+
+      return await new Promise(function(resolve, reject) {
+        const urlTemporaria = URL.createObjectURL(file);
+        const imagem = new Image();
+        imagem.onload = function() {
+          resolve({
+            imagem: imagem,
+            largura: imagem.naturalWidth || imagem.width,
+            altura: imagem.naturalHeight || imagem.height,
+            limpar: function() { URL.revokeObjectURL(urlTemporaria); }
+          });
+        };
+        imagem.onerror = function() {
+          URL.revokeObjectURL(urlTemporaria);
+          reject(new Error('O navegador do iPhone não conseguiu abrir esta foto. Se ela estiver em HEIC, converta-a para JPEG ou escolha “Mais Compatível” em Ajustes > Câmera > Formatos.'));
+        };
+        imagem.src = urlTemporaria;
+      });
+    }
+
     async function converterFotoParaPayload(input) {
       const file = input.files && input.files[0];
       if (!file) return null;
-      if (!file.type.startsWith('image/')) throw new Error('Um dos arquivos selecionados não é uma imagem.');
-
-      const bitmap = await createImageBitmap(file);
-      const limite = 1600;
-      const escala = Math.min(1, limite / Math.max(bitmap.width, bitmap.height));
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(bitmap.width * escala));
-      canvas.height = Math.max(1, Math.round(bitmap.height * escala));
-      const contexto = canvas.getContext('2d');
-      contexto.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-      bitmap.close();
-
-      let dataUrl = '';
-      for (const qualidade of [0.82, 0.72, 0.62, 0.52, 0.42]) {
-        dataUrl = canvas.toDataURL('image/jpeg', qualidade);
-        const base64Atual = dataUrl.split(',')[1] || '';
-        if (base64Atual.length <= 560000) break;
+      if (!ehArquivoHeic(file) && file.type && !file.type.startsWith('image/')) {
+        throw new Error('Um dos arquivos selecionados não é uma imagem.');
       }
-      const base64 = dataUrl.split(',')[1] || '';
-      if (!base64 || base64.length > 600000) {
-        throw new Error('Não foi possível comprimir uma das fotos abaixo do limite. Escolha uma imagem menor.');
+
+      const arquivoProcessado = ehArquivoHeic(file) ? await converterHeicParaJpeg(file) : file;
+      const origem = await decodificarImagemParaCanvas(arquivoProcessado);
+      try {
+        const limite = 1600;
+        const escala = Math.min(1, limite / Math.max(origem.largura, origem.altura));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(origem.largura * escala));
+        canvas.height = Math.max(1, Math.round(origem.altura * escala));
+        const contexto = canvas.getContext('2d');
+        if (!contexto) throw new Error('Não foi possível preparar a imagem neste navegador.');
+        contexto.drawImage(origem.imagem, 0, 0, canvas.width, canvas.height);
+
+        let dataUrl = '';
+        for (const qualidade of [0.82, 0.72, 0.62, 0.52, 0.42]) {
+          dataUrl = canvas.toDataURL('image/jpeg', qualidade);
+          const base64Atual = dataUrl.split(',')[1] || '';
+          if (base64Atual.length <= 560000) break;
+        }
+        const base64 = dataUrl.split(',')[1] || '';
+        if (!base64 || base64.length > 600000) {
+          throw new Error('Não foi possível comprimir uma das fotos abaixo do limite. Escolha uma imagem menor.');
+        }
+        return { mimeType: 'image/jpeg', base64: base64 };
+      } finally {
+        origem.limpar();
       }
-      return { mimeType: 'image/jpeg', base64: base64 };
     }
 
     async function handleVoteSubmit(e) {
