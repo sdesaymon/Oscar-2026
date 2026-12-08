@@ -158,7 +158,7 @@
         </button>
         <button onclick="switchTab('edit')" id="tab-edit" class="admin-only hidden tab-btn flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium text-stone-300 hover:text-white transition">
           <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
-          <span>Categorias (<span id="cat-count-badge">12</span>)</span>
+          <span>Categorias (<span id="cat-count-badge">0</span>)</span>
         </button>
         <button onclick="switchTab('results')" id="tab-results" class="admin-only hidden tab-btn flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium text-stone-300 hover:text-white transition">
           <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
@@ -225,11 +225,11 @@
             </label>
             <span id="voter-status-badge" class="hidden text-xs px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">Já votou</span>
           </div>
-          <p class="text-xs sm:text-sm text-stone-400">Selecione o seu nome na lista oficial dos 15 integrantes:</p>
+          <p class="text-xs sm:text-sm text-stone-400">Selecione o seu nome na lista oficial de participantes:</p>
           
           <div class="relative">
-            <select id="voter-select" onchange="checkExistingVoter()" required class="w-full appearance-none rounded-xl bg-[#141012] border border-gold-500/40 px-4 py-3.5 text-sm sm:text-base text-white font-medium focus:outline-none focus:border-gold-400 focus:ring-2 focus:ring-gold-500/20 transition cursor-pointer">
-              <option value="" disabled selected>— Selecione seu nome aqui —</option>
+            <select id="voter-select" onchange="checkExistingVoter()" required disabled class="w-full appearance-none rounded-xl bg-[#141012] border border-gold-500/40 px-4 py-3.5 text-sm sm:text-base text-white font-medium focus:outline-none focus:border-gold-400 focus:ring-2 focus:ring-gold-500/20 transition cursor-pointer disabled:opacity-60">
+              <option value="" disabled selected>Carregando participantes oficiais...</option>
             </select>
             <i data-lucide="chevron-down" class="w-5 h-5 text-gold-400 absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none"></i>
           </div>
@@ -239,7 +239,7 @@
         <div class="sticky top-[62px] z-30 bg-[#120E10]/95 backdrop-blur-md border border-gold-500/25 rounded-xl px-4 py-2.5 flex items-center justify-between gap-4 shadow-lg">
           <div class="flex items-center gap-2 text-xs sm:text-sm text-stone-300">
             <i data-lucide="check-circle-2" class="w-4 h-4 text-gold-400"></i>
-            <span>Progresso: <strong id="progress-text" class="text-gold-300">0 de 10</strong> categorias</span>
+            <span>Progresso: <strong id="progress-text" class="text-gold-300">0 de 0</strong> categorias</span>
           </div>
           <div class="w-32 sm:w-48 h-2 bg-white/10 rounded-full overflow-hidden">
             <div id="progress-bar" class="h-full bg-gradient-to-r from-gold-500 to-gold-300 transition-all duration-300" style="width: 0%"></div>
@@ -516,18 +516,18 @@
           </button>
           <button onclick="simulateDemoVotes()" class="p-3 rounded-xl bg-white/5 hover:bg-emerald-500/15 border border-white/10 hover:border-emerald-500/40 text-xs font-semibold text-stone-200 flex flex-col items-center gap-1.5 transition hidden">
             <i data-lucide="sparkles" class="w-4 h-4 text-emerald-400"></i>
-            <span>Simular 15 Votos (Teste)</span>
+            <span>Simular Votos (Teste)</span>
           </button>
         </div>
 
         <!-- Status de quem já votou -->
         <div class="bg-black/40 rounded-xl p-4 border border-white/5 space-y-2.5">
           <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold uppercase tracking-wider text-gold-400">Status de Participação (<span id="voters-fraction">0/15</span>)</span>
+            <span class="text-xs font-semibold uppercase tracking-wider text-gold-400">Status de Participação (<span id="voters-fraction">0/0</span>)</span>
             <span class="text-xs text-stone-500">Dados oficiais protegidos no servidor</span>
           </div>
           <div id="voters-checklist" class="flex flex-wrap gap-1.5">
-            <!-- Badges dos 15 integrantes -->
+            <!-- Badges dinâmicos dos participantes -->
           </div>
         </div>
       </div>
@@ -591,23 +591,8 @@
     // =========================================================================
     // 1. DADOS INICIAIS E CONSTANTES
     // =========================================================================
-    const MEMBERS = [
-      "Saymon",
-      "Angelo",
-      "Neko (gabi)",
-      "Rebeca",
-      "Kevin",
-      "Antonhy",
-      "Ryan",
-      "Nataly",
-      "Gui",
-      "Lex",
-      "Duda makeups",
-      "Duda Dudão",
-      "Marcos",
-      "Kamysinha",
-      "Hiazogo"
-    ];
+    // Lista oficial carregada dinamicamente da aba "Participantes" do Google Sheets
+    let MEMBERS = [];
 
     const DEFAULT_CATEGORIES = [
       {
@@ -671,12 +656,18 @@
     // Endereço do Web App do Google Apps Script
     const URL_APPS_SCRIPT = "https://script.google.com/macros/s/AKfycbzde8WK-Z-sWdDBiuOIokQ_LVZlnZe0v5pVM82NSrxQfgSiGmWUOi21vmdHHqqg_d80/exec";
 
+    // Fila de envios para o iframe único (evita que uma requisição cancele a anterior)
+    const filaRequisicoesIframe = [];
+    let iframeOcupado = false;
+    let timerSegurancaIframe = null;
+
     // Estado da Aplicação
+    let participantesCarregados = false;
     let categories = [];
-    let votes = {}; // Estrutura: { "Saymon": { voter: "Saymon", answers: { cat_1: "Angelo", ... }, timestamp: "..." } }
-    let currentAnswers = {}; // Respostas selecionadas no formulário atual
+    let votes = {};
+    let currentAnswers = {};
     let currentSlideIndex = 0;
-    let revealedSlides = {}; // Controla quais slides já tiveram o vencedor revelado
+    let revealedSlides = {};
     let envioVotoPendente = null;
     let timeoutEnvioVoto = null;
 
@@ -696,8 +687,10 @@
     let adminLoginPending = false;
     let adminLoginMode = 'login';
     let timeoutAdminLogin = null;
-    let consultaParticipantesPendente = false;
-    let timeoutConsultaParticipantes = null;
+    let consultaNomesParticipantesPendente = false;
+    let timeoutConsultaNomesParticipantes = null;
+    let consultaParticipacaoPendente = false;
+    let timeoutConsultaParticipacao = null;
     let serverPhotoParticipants = [];
     let presentationPhotos = {};
     let consultaListaFotosPendente = false;
@@ -710,15 +703,14 @@
     window.addEventListener('DOMContentLoaded', () => {
       loadState();
       inicializarAcessoAdmin();
-      populateVoterDropdown();
-      document.getElementById('categories-vote-list').innerHTML =
-        '<p class="gold-card rounded-2xl p-6 text-center text-stone-300">Carregando categorias oficiais...</p>';
+      renderEstadoCarregamentoInicial();
       updateBadgesAndResults();
       lucide.createIcons();
 
-      // Visitantes carregam apenas categorias ativas e status de participação.
-      // Resultados e gerenciamento só são consultados após autenticação administrativa.
+      // A fila do iframe garante que as chamadas sejam enviadas uma após a outra
+      // sem cancelar o carregamento do iframe.
       consultarCategoriasServidor(true);
+      consultarNomesParticipantesServidor(true);
 
       // Atalhos de teclado no modo apresentação
       document.addEventListener('keydown', (e) => {
@@ -737,6 +729,19 @@
         }
       });
     });
+
+    function renderEstadoCarregamentoInicial() {
+      const select = document.getElementById('voter-select');
+      if (select) {
+        select.disabled = true;
+        select.innerHTML = '<option value="" disabled selected>Carregando participantes oficiais...</option>';
+      }
+      const voteList = document.getElementById('categories-vote-list');
+      if (voteList) {
+        voteList.innerHTML =
+          '<p class="gold-card rounded-2xl p-6 text-center text-stone-300">Carregando participantes e categorias oficiais...</p>';
+      }
+    }
 
     function estaAdminAutenticado() {
       return Boolean(adminKey && sessionStorage.getItem(ADMIN_SESSION_KEY) === adminKey);
@@ -771,7 +776,7 @@
       presentationPhotos = {};
       consultaListaFotosPendente = false;
       consultaFotoPendente = null;
-      updateBadgesAndResults(); // Limpa do DOM os resultados vistos na sessão administrativa.
+      updateBadgesAndResults();
       document.querySelectorAll('.admin-only').forEach(el => el.classList.add('hidden'));
       atualizarBotaoAdmin(false);
 
@@ -856,16 +861,13 @@
     }
 
     function loadState() {
-      // As categorias oficiais serão carregadas exclusivamente da aba Categorias.
-      // Não usamos mais #cfg= nem localStorage como fonte de categorias.
+      MEMBERS = [];
+      participantesCarregados = false;
       categories = [];
-
-      // Os votos oficiais não são carregados do localStorage.
       votes = {};
     }
 
     function saveCategories() {
-      // As categorias são persistidas diretamente no Google Planilhas pelo Apps Script.
       console.info('Categorias oficiais mantidas no banco central.');
     }
 
@@ -918,13 +920,33 @@
     // =========================================================================
     function populateVoterDropdown() {
       const select = document.getElementById('voter-select');
+      if (!select) return;
+
+      if (!participantesCarregados) {
+        select.disabled = true;
+        select.innerHTML = '<option value="" disabled selected>Carregando participantes oficiais...</option>';
+        return;
+      }
+
+      if (!MEMBERS.length) {
+        select.disabled = true;
+        select.innerHTML = '<option value="" disabled selected>Nenhum participante cadastrado na planilha</option>';
+        return;
+      }
+
+      const valorAtual = select.value;
+      select.disabled = false;
       select.innerHTML = '<option value="" disabled selected>— Selecione seu nome aqui —</option>';
+
       MEMBERS.forEach(member => {
         const opt = document.createElement('option');
         opt.value = member;
         const jaVotou = serverVoters.includes(member) || Boolean(votes[member]);
         opt.textContent = jaVotou ? `${member} (Já votou ✓)` : member;
         opt.disabled = jaVotou;
+        if (!jaVotou && valorAtual === member) {
+          opt.selected = true;
+        }
         select.appendChild(opt);
       });
     }
@@ -934,9 +956,7 @@
       const voter = select.value;
       const badge = document.getElementById('voter-status-badge');
 
-      // A interface não oferece edição de um voto já enviado.
-      // A verificação definitiva também acontece no Apps Script.
-      if (votes[voter]) {
+      if (votes[voter] || serverVoters.includes(voter)) {
         select.value = '';
         badge.classList.add('hidden');
         currentAnswers = {};
@@ -954,8 +974,20 @@
       const container = document.getElementById('categories-vote-list');
       container.innerHTML = '';
 
+      if (!participantesCarregados) {
+        container.innerHTML = '<p class="gold-card rounded-2xl p-6 text-center text-stone-300">Carregando participantes oficiais da planilha...</p>';
+        updateProgressBar();
+        return;
+      }
+
+      if (!MEMBERS.length) {
+        container.innerHTML = '<p class="gold-card rounded-2xl p-6 text-center text-amber-300">Nenhum participante está cadastrado na aba Participantes da planilha.</p>';
+        updateProgressBar();
+        return;
+      }
+
       if (!categories.length) {
-        container.innerHTML = '<p class="gold-card rounded-2xl p-6 text-center text-stone-300">As categorias oficiais ainda não foram carregadas.</p>';
+        container.innerHTML = '<p class="gold-card rounded-2xl p-6 text-center text-stone-300">Carregando categorias oficiais...</p>';
         updateProgressBar();
         return;
       }
@@ -970,10 +1002,11 @@
         let nomineesHTML = '';
         MEMBERS.forEach(member => {
           const isSelected = selectedNominee === member;
+          const safeMemberAttr = member.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
           nomineesHTML += `
             <button
               type="button"
-              onclick="selectNominee('${cat.id}', '${member.replace(/'/g, "\\'")}')"
+              onclick="selectNominee('${cat.id}', '${safeMemberAttr}')"
               class="nominee-btn ${isSelected ? 'selected' : ''} flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-white/10 bg-black/40 text-left text-sm sm:text-base font-medium text-stone-200 cursor-pointer"
             >
               <span class="truncate pr-2">${member}</span>
@@ -1021,16 +1054,11 @@
       document.getElementById('progress-bar').style.width = `${pct}%`;
     }
 
-    // Recebe respostas do Apps Script: consulta de resultados ou envio de voto.
-    // O Google pode encaminhar a resposta por um frame interno.
+    // Recebe respostas do Apps Script e libera o próximo item da fila do iframe.
     window.addEventListener('message', function(event) {
       const dados = event.data;
       if (!dados || dados.tipo !== 'oscar-voto-resposta') return;
 
-      // O HtmlService pode executar a resposta em um frame interno do Google.
-      // Por isso, não comparamos event.source com contentWindow do iframe externo:
-      // essa comparação rejeita respostas legítimas em alguns navegadores.
-      // A validação da origem HTTPS do Google Apps Script é feita abaixo.
       let origemAppsScript = false;
       try {
         const urlOrigem = new URL(event.origin);
@@ -1049,7 +1077,9 @@
         return;
       }
 
-      // A resposta pode chegar com um envelope externo e outro interno.
+      // Libera a fila do iframe para processar a próxima requisição pendente
+      liberarFilaIframe();
+
       let resposta = dados.dados || {};
       if (resposta.tipo === 'oscar-voto-resposta' && resposta.dados) {
         resposta = resposta.dados;
@@ -1061,8 +1091,7 @@
         return;
       }
 
-      // Bloqueio do servidor em uma operação restrita: encerra a pendência sem
-      // depender de campos extras no JSON de acesso negado.
+      // Bloqueio do servidor em uma operação restrita
       if (!resposta.sucesso && resposta.erro === 'Acesso negado: administrador não autenticado.' &&
           resposta.autenticacaoAdmin !== true) {
         if (operacaoCategoriaPendente) {
@@ -1112,6 +1141,60 @@
         return;
       }
 
+      // Resposta pública da lista oficial de participantes (aba "Participantes", campo "nomes")
+      if (consultaNomesParticipantesPendente && (Array.isArray(resposta.nomes) || (!resposta.sucesso && !Array.isArray(resposta.categorias)))) {
+        consultaNomesParticipantesPendente = false;
+        if (timeoutConsultaNomesParticipantes) {
+          clearTimeout(timeoutConsultaNomesParticipantes);
+          timeoutConsultaNomesParticipantes = null;
+        }
+
+        if (!resposta.sucesso || !Array.isArray(resposta.nomes)) {
+          participantesCarregados = false;
+          MEMBERS = [];
+          const select = document.getElementById('voter-select');
+          if (select) {
+            select.disabled = true;
+            select.innerHTML = '<option value="" disabled selected>Falha ao carregar participantes</option>';
+          }
+          const msgErro = resposta.erro || resposta.mensagem || 'Erro ao carregar participantes da planilha.';
+          document.getElementById('categories-vote-list').innerHTML =
+            `<p class="gold-card rounded-2xl p-6 text-center text-red-300">${msgErro}</p>`;
+          showToast(msgErro, 'error');
+          return;
+        }
+
+        MEMBERS = [...new Set(
+          resposta.nomes
+            .map(nome => String(nome || '').trim())
+            .filter(Boolean)
+        )];
+        participantesCarregados = true;
+
+        if (serverVoters.length > 0) {
+          serverVoters = serverVoters.filter(nome => MEMBERS.includes(nome));
+        }
+        if (serverPhotoParticipants.length > 0) {
+          serverPhotoParticipants = serverPhotoParticipants.filter(nome => MEMBERS.includes(nome));
+        }
+
+        populateVoterDropdown();
+        renderVoteCategories();
+        updateBadgesAndResults();
+
+        if (!MEMBERS.length) {
+          showToast('Nenhum participante cadastrado na aba Participantes.', 'error');
+        } else {
+          console.info('Participantes dinâmicos carregados:', MEMBERS.length);
+          consultarParticipacaoServidor(true);
+          if (estaAdminAutenticado()) {
+            consultarResultadosServidor(true);
+            consultarListaFotosServidor(true);
+          }
+        }
+        return;
+      }
+
       // Lista administrativa dos participantes que possuem par completo de fotos.
       if (consultaListaFotosPendente && Array.isArray(resposta.participantesFotos)) {
         consultaListaFotosPendente = false;
@@ -1120,15 +1203,16 @@
           showToast(resposta.mensagem || 'Não foi possível consultar as fotos.', 'error');
           return;
         }
-        serverPhotoParticipants = resposta.participantesFotos.filter(nome => MEMBERS.includes(nome));
+        serverPhotoParticipants = participantesCarregados
+          ? resposta.participantesFotos.filter(nome => MEMBERS.includes(nome))
+          : resposta.participantesFotos.map(nome => String(nome || '').trim()).filter(Boolean);
         presentationPhotos = {};
         const slidesView = document.getElementById('view-slides');
         if (slidesView && !slidesView.classList.contains('hidden')) renderCurrentSlide();
         return;
       }
 
-      // Par de fotos de um participante, solicitado sob demanda para não transferir
-      // todas as imagens de uma só vez.
+      // Par de fotos de um participante
       if (consultaFotoPendente && resposta.fotoParticipante === consultaFotoPendente) {
         const nomeFoto = consultaFotoPendente;
         consultaFotoPendente = null;
@@ -1143,25 +1227,27 @@
         return;
       }
 
-      // Resposta pública: nomes dos participantes que já registraram voto.
-      if (consultaParticipantesPendente && Array.isArray(resposta.participantes)) {
-        consultaParticipantesPendente = false;
-        if (timeoutConsultaParticipantes) {
-          clearTimeout(timeoutConsultaParticipantes);
-          timeoutConsultaParticipantes = null;
+      // Resposta pública: nomes dos participantes que já registraram voto (acao: "consultarParticipacao")
+      if (consultaParticipacaoPendente && Array.isArray(resposta.participantes)) {
+        consultaParticipacaoPendente = false;
+        if (timeoutConsultaParticipacao) {
+          clearTimeout(timeoutConsultaParticipacao);
+          timeoutConsultaParticipacao = null;
         }
         if (!resposta.sucesso) {
           showToast(resposta.erro || resposta.mensagem || 'Não foi possível consultar a participação.', 'error');
           return;
         }
-        serverVoters = resposta.participantes.filter(nome => MEMBERS.includes(nome));
+        const listaRecebida = resposta.participantes.map(nome => String(nome || '').trim()).filter(Boolean);
+        serverVoters = participantesCarregados
+          ? listaRecebida.filter(nome => MEMBERS.includes(nome))
+          : listaRecebida;
         populateVoterDropdown();
         updateBadgesAndResults();
         return;
       }
 
       // A resposta de consulta contém campos próprios (resultados/totalVotos).
-      // Isso evita confundir uma consulta ainda pendente com a resposta de um voto.
       const ehRespostaConsulta =
         Object.prototype.hasOwnProperty.call(resposta, 'resultados') ||
         Object.prototype.hasOwnProperty.call(resposta, 'totalVotos') ||
@@ -1224,12 +1310,8 @@
         document.getElementById('cat-count-badge').textContent = categories.length;
         renderVoteCategories();
         renderEditCategories();
+        updateBadgesAndResults();
         console.info('Categorias oficiais carregadas:', categories.length);
-
-        // Visitantes recebem somente a lista de participantes que já votaram.
-        // A apuração completa continua restrita ao administrador.
-        consultarParticipantesServidor(true);
-        if (estaAdminAutenticado()) consultarResultadosServidor(true);
         return;
       }
 
@@ -1247,16 +1329,18 @@
           return;
         }
 
-        serverVoters = Array.isArray(resposta.participantesQueVotaram)
-          ? resposta.participantesQueVotaram.filter(nome => MEMBERS.includes(nome))
+        const votantesRecebidos = Array.isArray(resposta.participantesQueVotaram)
+          ? resposta.participantesQueVotaram.map(nome => String(nome || '').trim()).filter(Boolean)
           : [];
+
+        serverVoters = participantesCarregados
+          ? votantesRecebidos.filter(nome => MEMBERS.includes(nome))
+          : votantesRecebidos;
 
         serverResults = resposta.resultados && typeof resposta.resultados === 'object'
           ? resposta.resultados
           : {};
 
-        // Mantém um mapa mínimo para os componentes antigos que consultam votes.
-        // As respostas e comentários individuais não são enviados ao navegador.
         votes = {};
         serverVoters.forEach(nome => {
           votes[nome] = { voter: nome, answers: {}, comment: '' };
@@ -1293,7 +1377,7 @@
         votes[voto.voter] = {
           voter: voto.voter,
           answers: { ...voto.answers },
-                    timestamp: voto.timestamp
+          timestamp: voto.timestamp
         };
 
         populateVoterDropdown();
@@ -1301,7 +1385,6 @@
         concluirEnvioVoto(voto.voter);
         showToast(resposta.mensagem || 'Voto registrado com sucesso!', 'success');
 
-        // Atualiza os totais oficiais depois da confirmação do registro.
         consultarResultadosServidor(true);
       } else {
         envioVotoPendente = null;
@@ -1310,10 +1393,24 @@
       }
     });
 
-    // Envia uma solicitação ao Apps Script usando o iframe oculto existente.
-    function enviarPayloadAppsScript(payload) {
+    // Gerencia a fila de envios ao iframe para evitar colisões entre requisições simultâneas
+    function liberarFilaIframe() {
+      if (timerSegurancaIframe) {
+        clearTimeout(timerSegurancaIframe);
+        timerSegurancaIframe = null;
+      }
+      iframeOcupado = false;
+      processarProximaRequisicaoIframe();
+    }
+
+    function processarProximaRequisicaoIframe() {
+      if (iframeOcupado || filaRequisicoesIframe.length === 0) return;
+
       const frame = document.getElementById('oscar-voto-frame');
-      if (!frame) throw new Error('Canal de comunicação com o servidor não encontrado.');
+      if (!frame) return;
+
+      iframeOcupado = true;
+      const payload = filaRequisicoesIframe.shift();
 
       const formulario = document.createElement('form');
       formulario.method = 'POST';
@@ -1328,12 +1425,25 @@
 
       document.body.appendChild(formulario);
       formulario.submit();
-      // Não remova o formulário imediatamente: alguns navegadores móveis podem
-      // cancelar ou interromper a navegação do formulário para o iframe.
-      // A remoção tardia evita interferir no POST e não afeta o conteúdo enviado.
+
       window.setTimeout(function() {
         if (formulario.parentNode) formulario.parentNode.removeChild(formulario);
       }, 30000);
+
+      // Segurança caso o servidor não responda a uma requisição específica
+      timerSegurancaIframe = window.setTimeout(function() {
+        iframeOcupado = false;
+        processarProximaRequisicaoIframe();
+      }, 15000);
+    }
+
+    // Envia uma solicitação ao Apps Script usando a fila segura do iframe oculto.
+    function enviarPayloadAppsScript(payload) {
+      const frame = document.getElementById('oscar-voto-frame');
+      if (!frame) throw new Error('Canal de comunicação com o servidor não encontrado.');
+
+      filaRequisicoesIframe.push(payload);
+      processarProximaRequisicaoIframe();
     }
 
     // Envia uma operação de criação/edição/exclusão/reordenação ao Google Apps Script.
@@ -1368,6 +1478,35 @@
       }, 20000);
     }
 
+    // Consulta a aba Participantes (Coluna A, linha 2+) via acao: "consultarParticipantes"
+    function consultarNomesParticipantesServidor(silencioso = false) {
+      if (consultaNomesParticipantesPendente) return;
+
+      consultaNomesParticipantesPendente = true;
+
+      try {
+        enviarPayloadAppsScript({ acao: 'consultarParticipantes' });
+      } catch (erro) {
+        consultaNomesParticipantesPendente = false;
+        if (!silencioso) showToast(erro.message, 'error');
+        return;
+      }
+
+      if (timeoutConsultaNomesParticipantes) clearTimeout(timeoutConsultaNomesParticipantes);
+      timeoutConsultaNomesParticipantes = setTimeout(() => {
+        if (!consultaNomesParticipantesPendente) return;
+        consultaNomesParticipantesPendente = false;
+        const select = document.getElementById('voter-select');
+        if (select) {
+          select.disabled = true;
+          select.innerHTML = '<option value="" disabled selected>Tempo esgotado ao carregar participantes</option>';
+        }
+        document.getElementById('categories-vote-list').innerHTML =
+          '<p class="gold-card rounded-2xl p-6 text-center text-red-300">A consulta dos participantes expirou. Atualize a página para tentar novamente.</p>';
+        showToast('A consulta dos participantes demorou demais. Atualize a página e tente novamente.', 'error');
+      }, 25000);
+    }
+
     // Consulta a aba Categorias e carrega somente as categorias ativas.
     function consultarCategoriasServidor(silencioso = false) {
       if (consultaCategoriasPendente) return;
@@ -1389,26 +1528,26 @@
         document.getElementById('categories-vote-list').innerHTML =
           '<p class="gold-card rounded-2xl p-6 text-center text-red-300">A consulta das categorias expirou. Atualize a página para tentar novamente.</p>';
         showToast('A consulta das categorias demorou demais. Atualize a página e tente novamente.', 'error');
-      }, 20000);
+      }, 25000);
     }
 
     // Consulta pública apenas os nomes de quem já votou (sem revelar escolhas).
-    function consultarParticipantesServidor(silencioso = false) {
-      if (consultaParticipantesPendente) return;
-      consultaParticipantesPendente = true;
+    function consultarParticipacaoServidor(silencioso = false) {
+      if (consultaParticipacaoPendente) return;
+      consultaParticipacaoPendente = true;
 
       try {
-        enviarPayloadAppsScript({ acao: 'consultarParticipantes' });
+        enviarPayloadAppsScript({ acao: 'consultarParticipacao' });
       } catch (erro) {
-        consultaParticipantesPendente = false;
+        consultaParticipacaoPendente = false;
         if (!silencioso) showToast(erro.message, 'error');
         return;
       }
 
-      if (timeoutConsultaParticipantes) clearTimeout(timeoutConsultaParticipantes);
-      timeoutConsultaParticipantes = setTimeout(() => {
-        if (!consultaParticipantesPendente) return;
-        consultaParticipantesPendente = false;
+      if (timeoutConsultaParticipacao) clearTimeout(timeoutConsultaParticipacao);
+      timeoutConsultaParticipacao = setTimeout(() => {
+        if (!consultaParticipacaoPendente) return;
+        consultaParticipacaoPendente = false;
         if (!silencioso) showToast('A consulta de participação demorou demais.', 'error');
       }, 20000);
     }
@@ -1588,19 +1727,24 @@
 
     async function handleVoteSubmit(e) {
       e.preventDefault();
+      if (!participantesCarregados || !MEMBERS.length) {
+        showToast('A lista oficial de participantes ainda não foi carregada.', 'error');
+        return;
+      }
+
       if (envioVotoPendente) {
         showToast('Seu voto já está sendo enviado. Aguarde a confirmação.', 'info');
         return;
       }
 
       const voter = document.getElementById('voter-select').value;
-      if (!voter) {
-        showToast('Por favor, selecione o seu nome no topo do formulário!', 'error');
+      if (!voter || !MEMBERS.includes(voter)) {
+        showToast('Por favor, selecione o seu nome válido no topo do formulário!', 'error');
         document.getElementById('voter-select').focus();
         return;
       }
-      if (votes[voter]) {
-        showToast('Este participante já possui um voto registrado neste navegador.', 'error');
+      if (votes[voter] || serverVoters.includes(voter)) {
+        showToast('Este participante já possui um voto registrado.', 'error');
         return;
       }
 
@@ -1839,7 +1983,6 @@
     }
 
     function exportConfigLink() {
-      // As categorias agora vêm do banco central; o mesmo link serve para todos.
       const shareUrl = `${window.location.origin}${window.location.pathname}`;
       copyToClipboard(shareUrl);
       showToast('Link da votação copiado! Todos verão as categorias oficiais da planilha.', 'success');
@@ -1853,22 +1996,29 @@
       document.getElementById('vote-count-badge').textContent = voterNames.length;
       document.getElementById('voters-fraction').textContent = `${voterNames.length}/${MEMBERS.length}`;
 
-      // Checklist dos 15 amigos
       const checklist = document.getElementById('voters-checklist');
       checklist.innerHTML = '';
-      MEMBERS.forEach(m => {
-        const hasVoted = serverVoters.includes(m);
-        const badge = document.createElement('span');
-        badge.className = `px-2.5 py-1 rounded-lg text-xs font-medium border ${
-          hasVoted
-            ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
-            : 'bg-white/5 border-white/10 text-stone-500'
-        }`;
-        badge.textContent = hasVoted ? `✓ ${m}` : m;
-        checklist.appendChild(badge);
-      });
+      if (!MEMBERS.length) {
+        const aviso = document.createElement('span');
+        aviso.className = 'text-xs text-stone-500 italic';
+        aviso.textContent = participantesCarregados
+          ? 'Nenhum participante cadastrado na planilha.'
+          : 'Carregando lista de participantes...';
+        checklist.appendChild(aviso);
+      } else {
+        MEMBERS.forEach(m => {
+          const hasVoted = serverVoters.includes(m);
+          const badge = document.createElement('span');
+          badge.className = `px-2.5 py-1 rounded-lg text-xs font-medium border ${
+            hasVoted
+              ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
+              : 'bg-white/5 border-white/10 text-stone-500'
+          }`;
+          badge.textContent = hasVoted ? `✓ ${m}` : m;
+          checklist.appendChild(badge);
+        });
+      }
 
-      // Prévia dos resultados por categoria
       const previewList = document.getElementById('results-preview-list');
       previewList.innerHTML = '';
 
@@ -1907,8 +2057,6 @@
         `;
         previewList.appendChild(card);
       });
-
-      // O campo de comentários foi substituído pelo envio opcional de fotos.
     }
 
     function getCategoryRanking(catId) {
@@ -1981,10 +2129,14 @@
     }
 
     function simulateDemoVotes() {
+      if (!MEMBERS.length) {
+        showToast('Nenhum participante carregado para simulação.', 'error');
+        return;
+      }
+
       MEMBERS.forEach((member, idx) => {
         const answers = {};
         categories.forEach((cat, cIdx) => {
-          // Gera uma distribuição realista com favoritos claros
           const weightedIndex = (cIdx * 3 + (idx % 4)) % MEMBERS.length;
           answers[cat.id] = MEMBERS[weightedIndex];
         });
@@ -1998,7 +2150,7 @@
 
       saveVotes();
       populateVoterDropdown();
-      showToast('15 votos de demonstração gerados! Abra os Slides para ver.', 'success');
+      showToast(`${MEMBERS.length} votos de demonstração gerados! Abra os Slides para ver.`, 'success');
     }
 
     function confirmClearAllVotes() {
@@ -2019,7 +2171,6 @@
     // 7. MODO APRESENTAÇÃO (SLIDES EM TELA CHEIA)
     // =========================================================================
     function getTotalSlidesCount() {
-      // Capa + categorias + dois slides por participante com par completo + encerramento.
       return categories.length + (serverPhotoParticipants.length * 2) + 2;
     }
 
@@ -2152,7 +2303,6 @@
       const isRevealed = Boolean(revealedSlides[category.id]);
 
       if (!isRevealed) {
-        // Estado de Suspense (Antes de abrir o envelope)
         const topNominees = ranking.slice(0, 4);
         const nomineesPreview = topNominees.length > 0
           ? topNominees.map(n => `<span class="px-4 py-2 rounded-xl bg-white/5 border border-gold-500/25 text-stone-200 text-sm font-medium">${n.name}</span>`).join('')
@@ -2184,7 +2334,6 @@
           </div>
         `;
       } else {
-        // Estado Revelado (Vencedor + Pódio Top 3)
         if (ranking.length === 0) {
           stage.innerHTML = `
             <div class="space-y-4 animate-reveal">
@@ -2198,7 +2347,6 @@
           const totalVotesInCat = ranking.reduce((sum, r) => sum + r.count, 0);
           const winnerPct = Math.round((winner.count / totalVotesInCat) * 100);
 
-          // Verifica se houve empate no 1º lugar
           const tiedWinners = ranking.filter(r => r.count === winner.count);
           const winnerTitleDisplay = tiedWinners.map(w => w.name).join(' & ');
 
@@ -2250,7 +2398,6 @@
       revealedSlides[catId] = true;
       renderCurrentSlide();
 
-      // Dispara chuva de confetes dourados
       if (typeof confetti === 'function') {
         confetti({
           particleCount: 90,
@@ -2315,3 +2462,5 @@
       document.body.removeChild(tempInput);
     }
   </script>
+</body>
+</html>
