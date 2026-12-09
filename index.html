@@ -696,6 +696,12 @@
     let consultaListaFotosPendente = false;
     let consultaFotoPendente = null;
     let timeoutConsultaFotos = null;
+    // Estado isolado do pré-carregamento da apresentação.
+    let presentationPreloadPending = false;
+    let presentationPreloadErrors = [];
+    let presentationRenderKey = null;
+    let presentationLoadToken = 0;
+
 
     // =========================================================================
     // 2. INICIALIZAÇÃO
@@ -1195,24 +1201,41 @@
         return;
       }
 
-      // Lista administrativa dos participantes que possuem par completo de fotos.
+      // Lista administrativa dos participantes com par completo de fotos.
       if (consultaListaFotosPendente && Array.isArray(resposta.participantesFotos)) {
         consultaListaFotosPendente = false;
         if (timeoutConsultaFotos) { clearTimeout(timeoutConsultaFotos); timeoutConsultaFotos = null; }
         if (!resposta.sucesso) {
-          showToast(resposta.mensagem || 'Não foi possível consultar as fotos.', 'error');
+          presentationPreloadErrors.push(resposta.mensagem || 'Não foi possível consultar a lista de fotos.');
+          concluirPreloadFotosSemDados();
           return;
         }
         serverPhotoParticipants = participantesCarregados
           ? resposta.participantesFotos.filter(nome => MEMBERS.includes(nome))
           : resposta.participantesFotos.map(nome => String(nome || '').trim()).filter(Boolean);
         presentationPhotos = {};
-        const slidesView = document.getElementById('view-slides');
-        if (slidesView && !slidesView.classList.contains('hidden')) renderCurrentSlide();
+
         return;
       }
 
-      // Par de fotos de um participante
+      // Resposta do lote de fotos da apresentação.
+      if (resposta.apresentacaoFotosLote === true) {
+        if (!resposta.sucesso || !resposta.fotos || typeof resposta.fotos !== 'object') {
+          presentationPreloadErrors.push(resposta.mensagem || 'Não foi possível pré-carregar todas as fotos.');
+        } else {
+          presentationPhotos = resposta.fotos;
+          const nomesRecebidos = Array.isArray(resposta.participantesFotos)
+            ? resposta.participantesFotos
+            : Object.keys(resposta.fotos);
+          serverPhotoParticipants = participantesCarregados
+            ? nomesRecebidos.filter(nome => MEMBERS.includes(nome))
+            : nomesRecebidos.map(nome => String(nome || '').trim()).filter(Boolean);
+        }
+        finalizarPreloadApresentacao();
+        return;
+      }
+
+      // Compatibilidade com a consulta individual antiga, caso seja usada em outro fluxo.
       if (consultaFotoPendente && resposta.fotoParticipante === consultaFotoPendente) {
         const nomeFoto = consultaFotoPendente;
         consultaFotoPendente = null;
@@ -1222,8 +1245,6 @@
           return;
         }
         presentationPhotos[nomeFoto] = { antes: resposta.antes, depois: resposta.depois };
-        const slidesView = document.getElementById('view-slides');
-        if (slidesView && !slidesView.classList.contains('hidden')) renderCurrentSlide();
         return;
       }
 
@@ -1349,11 +1370,8 @@
         populateVoterDropdown();
         updateBadgesAndResults();
 
-        const slidesView = document.getElementById('view-slides');
-        if (slidesView && !slidesView.classList.contains('hidden')) {
-          renderCurrentSlide();
-        }
-
+        // Atualiza somente o cache em memória. A navegação do apresentador
+        // é a única responsável por renderizar novamente o palco.
         console.info('Resultados centralizados atualizados:', {
           totalVotos: serverVoters.length,
           categorias: Object.keys(serverResults).length
@@ -1592,6 +1610,10 @@
         if (!consultaListaFotosPendente) return;
         consultaListaFotosPendente = false;
         if (!silencioso) showToast('A consulta da lista de fotos demorou demais.', 'error');
+        if (presentationPreloadPending) {
+          presentationPreloadErrors.push('A lista de fotos não respondeu.');
+          finalizarPreloadApresentacao();
+        }
       }, 20000);
     }
 
@@ -2171,7 +2193,8 @@
     // 7. MODO APRESENTAÇÃO (SLIDES EM TELA CHEIA)
     // =========================================================================
     function getTotalSlidesCount() {
-      return categories.length + (serverPhotoParticipants.length * 2) + 2;
+      // Capa/preparação + pares Antes/Depois + abertura + categorias + encerramento.
+      return 1 + (serverPhotoParticipants.length * 2) + categories.length + 2;
     }
 
     function openSlides() {
@@ -2180,17 +2203,143 @@
         adminAccessAction();
         return;
       }
+
       currentSlideIndex = 0;
-      consultarResultadosServidor(true);
-      consultarListaFotosServidor(true);
+      revealedSlides = {};
+      presentationRenderKey = null;
+      presentationPreloadPending = true;
+      presentationPreloadErrors = [];
+      presentationPhotos = {};
+      serverPhotoParticipants = [];
+      const token = ++presentationLoadToken;
+
       const slidesView = document.getElementById('view-slides');
       slidesView.classList.remove('hidden');
       slidesView.classList.add('flex');
       document.body.style.overflow = 'hidden';
-      renderCurrentSlide();
+
+      // A preparação ocupa o primeiro slide da apresentação. Quando os dados
+      // terminarem de carregar, esta capa permanece e as fotos vêm em seguida.
+      const stage = document.getElementById('slide-stage');
+      document.getElementById('slide-counter').textContent = 'Preparando apresentação...';
+      document.getElementById('btn-prev-slide').disabled = true;
+      document.getElementById('btn-next-slide').disabled = true;
+      stage.innerHTML = `
+        <div class="space-y-5 max-w-2xl animate-reveal">
+          <div class="w-20 h-20 mx-auto rounded-full bg-gradient-to-br from-gold-200 via-gold-500 to-gold-800 flex items-center justify-center text-black shadow-2xl shadow-gold-500/30">
+            <i data-lucide="sparkles" class="w-10 h-10"></i>
+          </div>
+          <p class="text-xs uppercase tracking-[0.35em] text-gold-400 font-bold">Preparando a noite de gala</p>
+          <h2 class="font-display text-2xl sm:text-4xl font-bold gold-gradient-text">Organizando os envelopes...</h2>
+          <p class="text-stone-300 text-sm">Carregando fotos, votos e categorias para uma apresentação contínua.</p>
+          <div class="w-12 h-12 mx-auto border-4 border-gold-500/30 border-t-gold-400 rounded-full animate-spin"></div>
+        </div>`;
+      lucide.createIcons();
+
+      // Enfileira imediatamente todas as consultas necessárias.
+      consultarResultadosParaApresentacao(token);
+      consultarCategoriasParaApresentacao(token);
+      consultarFotosLoteServidor();
+      iniciarTimeoutPreloadApresentacao(token);
+    }
+
+    function iniciarTimeoutPreloadApresentacao(token) {
+      window.setTimeout(() => {
+        if (token !== presentationLoadToken || !presentationPreloadPending) return;
+        presentationPreloadPending = false;
+        presentationPreloadErrors.push('O pré-carregamento excedeu o tempo limite.');
+        renderCurrentSlide(true);
+        showToast('A apresentação foi iniciada com dados parcialmente carregados. Confira a conexão.', 'error');
+      }, 60000);
+    }
+
+    function consultarResultadosParaApresentacao(token) {
+      if (!estaAdminAutenticado()) return;
+      if (consultaResultadosPendente) {
+        // Reaproveita a consulta já enfileirada; sua resposta atualizará o cache.
+        return;
+      }
+      consultaResultadosPendente = true;
+      try {
+        enviarPayloadAppsScript({ acao: 'consultarResultados', adminKey: adminKey, presentationToken: token });
+      } catch (erro) {
+        consultaResultadosPendente = false;
+        presentationPreloadErrors.push(erro.message || 'Falha ao consultar resultados.');
+      }
+      if (timeoutConsultaResultados) clearTimeout(timeoutConsultaResultados);
+      timeoutConsultaResultados = setTimeout(() => {
+        if (!consultaResultadosPendente) return;
+        consultaResultadosPendente = false;
+        presentationPreloadErrors.push('A consulta dos resultados demorou demais.');
+        verificarPreloadParcial();
+      }, 25000);
+    }
+
+    function consultarCategoriasParaApresentacao(token) {
+      if (consultaCategoriasPendente) {
+        // Reaproveita a consulta já enfileirada; sua resposta atualizará o cache.
+        return;
+      }
+      consultaCategoriasPendente = true;
+      try {
+        enviarPayloadAppsScript({ acao: 'consultarCategorias', presentationToken: token });
+      } catch (erro) {
+        consultaCategoriasPendente = false;
+        presentationPreloadErrors.push(erro.message || 'Falha ao consultar categorias.');
+      }
+      if (timeoutConsultaCategorias) clearTimeout(timeoutConsultaCategorias);
+      timeoutConsultaCategorias = setTimeout(() => {
+        if (!consultaCategoriasPendente) return;
+        consultaCategoriasPendente = false;
+        presentationPreloadErrors.push('A consulta das categorias demorou demais.');
+        verificarPreloadParcial();
+      }, 25000);
+    }
+
+    function consultarFotosLoteServidor() {
+      if (!estaAdminAutenticado()) return;
+      try {
+        enviarPayloadAppsScript({ acao: 'consultarFotosLote', adminKey: adminKey });
+      } catch (erro) {
+        presentationPreloadErrors.push(erro.message || 'Falha ao carregar as fotos.');
+        finalizarPreloadApresentacao();
+        return;
+      }
+      if (timeoutConsultaFotos) clearTimeout(timeoutConsultaFotos);
+      timeoutConsultaFotos = setTimeout(() => {
+        if (!presentationPreloadPending) return;
+        presentationPreloadErrors.push('O carregamento das fotos demorou demais.');
+        finalizarPreloadApresentacao();
+      }, 45000);
+    }
+
+    function concluirPreloadFotosSemDados() {
+      if (presentationPreloadPending) finalizarPreloadApresentacao();
+    }
+
+    function verificarPreloadParcial() {
+      // Se as consultas de resultados/categorias falharem, não travamos a apresentação.
+      if (!consultaResultadosPendente && !consultaCategoriasPendente &&
+          !consultaFotoPendente) {
+        if (serverPhotoParticipants.length === 0) finalizarPreloadApresentacao();
+      }
+    }
+
+    function finalizarPreloadApresentacao() {
+      if (!presentationPreloadPending) return;
+      presentationPreloadPending = false;
+      if (timeoutConsultaFotos) { clearTimeout(timeoutConsultaFotos); timeoutConsultaFotos = null; }
+      renderCurrentSlide(true);
+      if (presentationPreloadErrors.length) {
+        console.warn('Pré-carregamento concluído com avisos:', presentationPreloadErrors);
+        showToast('Apresentação preparada com avisos. Alguns dados podem estar indisponíveis.', 'info');
+      }
     }
 
     function exitSlides() {
+      presentationPreloadPending = false;
+      presentationRenderKey = null;
+      presentationLoadToken++;
       const slidesView = document.getElementById('view-slides');
       slidesView.classList.add('hidden');
       slidesView.classList.remove('flex');
@@ -2198,41 +2347,98 @@
     }
 
     function nextSlide() {
+      if (presentationPreloadPending) return;
       if (currentSlideIndex < getTotalSlidesCount() - 1) {
         currentSlideIndex++;
-        renderCurrentSlide();
+        presentationRenderKey = null;
+        renderCurrentSlide(true);
       }
     }
 
     function prevSlide() {
+      if (presentationPreloadPending) return;
       if (currentSlideIndex > 0) {
         currentSlideIndex--;
-        renderCurrentSlide();
+        presentationRenderKey = null;
+        renderCurrentSlide(true);
       }
     }
 
-    function renderCurrentSlide() {
+    function renderCurrentSlide(force = false) {
+      if (presentationPreloadPending && !force) return;
+
+      const fotoCount = serverPhotoParticipants.length * 2;
+      const indiceAbertura = 1 + fotoCount;
+      const indicePrimeiraCategoria = indiceAbertura + 1;
+      const indiceCategoriaAtual = currentSlideIndex - indicePrimeiraCategoria;
+      const slideKey = `${currentSlideIndex}|${fotoCount}|${categories.length}|${Boolean(revealedSlides[categories[indiceCategoriaAtual]?.id])}|${presentationPreloadPending}`;
+      if (!force && presentationRenderKey === slideKey) return;
+      presentationRenderKey = slideKey;
+
       const totalSlides = getTotalSlidesCount();
       document.getElementById('slide-counter').textContent = `Slide ${currentSlideIndex + 1} / ${totalSlides}`;
-      document.getElementById('btn-prev-slide').disabled = currentSlideIndex === 0;
-      document.getElementById('btn-next-slide').disabled = currentSlideIndex === totalSlides - 1;
+      document.getElementById('btn-prev-slide').disabled = presentationPreloadPending || currentSlideIndex === 0;
+      document.getElementById('btn-next-slide').disabled = presentationPreloadPending || currentSlideIndex === totalSlides - 1;
 
       const stage = document.getElementById('slide-stage');
       const totalVoters = serverVoters.length;
 
-      // SLIDE 0: ABERTURA DE GALA
+      // SLIDE 1: capa de preparação. Durante o carregamento, a navegação fica
+      // bloqueada; ao concluir, a mesma capa vira o convite para iniciar a sequência.
       if (currentSlideIndex === 0) {
+        stage.innerHTML = `
+          <div class="space-y-5 max-w-2xl animate-reveal">
+            <div class="w-20 h-20 mx-auto rounded-full bg-gradient-to-br from-gold-200 via-gold-500 to-gold-800 flex items-center justify-center text-black shadow-2xl shadow-gold-500/30">
+              <i data-lucide="sparkles" class="w-10 h-10"></i>
+            </div>
+            <p class="text-xs uppercase tracking-[0.35em] text-gold-400 font-bold">Preparando a noite de gala</p>
+            <h2 class="font-display text-2xl sm:text-4xl font-bold gold-gradient-text">${presentationPreloadPending ? 'Organizando os envelopes...' : 'A noite de gala vai começar!'}</h2>
+            <p class="text-stone-300 text-sm">${presentationPreloadPending ? 'Carregando fotos, votos e categorias para uma apresentação contínua.' : 'Fotos, votos e categorias estão preparados. Primeiro, vamos relembrar os registros; depois, abriremos os envelopes.'}</p>
+            ${presentationPreloadPending ? '<div class="w-12 h-12 mx-auto border-4 border-gold-500/30 border-t-gold-400 rounded-full animate-spin"></div>' : '<button onclick="nextSlide()" class="px-8 py-4 rounded-2xl bg-gradient-to-r from-gold-400 to-gold-600 text-black font-display font-extrabold text-base tracking-wide hover:from-gold-300 hover:to-gold-500 transition shadow-xl shadow-gold-500/25 inline-flex items-center gap-2.5">Iniciar apresentação <i data-lucide="arrow-right" class="w-5 h-5"></i></button>'}
+          </div>`;
+        lucide.createIcons();
+        return;
+      }
+
+      // SLIDES FOTOGRÁFICOS: após a capa, sempre Antes e depois Depois.
+      // A foto Antes não revela nome, identificação ou texto alternativo nominal.
+      if (currentSlideIndex >= 1 && currentSlideIndex <= fotoCount) {
+        const indiceFoto = currentSlideIndex - 1;
+        const indiceParticipante = Math.floor(indiceFoto / 2);
+        const etapa = indiceFoto % 2 === 0 ? 'antes' : 'depois';
+        const nome = serverPhotoParticipants[indiceParticipante];
+        const par = presentationPhotos[nome];
+
+        if (!nome || !par) {
+          stage.innerHTML = `
+            <div class="space-y-4 animate-reveal">
+              <p class="text-xs uppercase tracking-[0.3em] text-gold-400 font-bold">Envelope Fotográfico</p>
+              <p class="text-stone-300">Não foi possível disponibilizar este par de fotos.</p>
+            </div>`;
+          lucide.createIcons();
+          return;
+        }
+
+        const imagem = etapa === 'antes' ? par.antes : par.depois;
+        stage.innerHTML = `
+          <div class="space-y-5 animate-reveal w-full max-w-5xl">
+            <p class="text-xs sm:text-sm uppercase tracking-[0.35em] text-gold-400 font-bold">${etapa === 'antes' ? 'Antes' : 'Depois'}</p>
+            ${etapa === 'depois' ? `<h2 class="font-display text-3xl sm:text-5xl font-extrabold gold-gradient-text">${nome}</h2>` : ''}
+            <img src="${imagem}" alt="${etapa === 'antes' ? 'Foto Antes' : `Foto Depois de ${nome}`}" class="mx-auto max-h-[65vh] max-w-full rounded-2xl object-contain shadow-2xl border border-gold-500/30" />
+          </div>`;
+        lucide.createIcons();
+        return;
+      }
+
+      // SLIDE DE ABERTURA: aparece somente depois de todos os pares de fotos.
+      if (currentSlideIndex === indiceAbertura) {
         stage.innerHTML = `
           <div class="space-y-6 animate-reveal max-w-2xl">
             <div class="w-24 h-24 mx-auto rounded-full bg-gradient-to-br from-gold-200 via-gold-500 to-gold-800 flex items-center justify-center text-black shadow-2xl shadow-gold-500/30">
               <i data-lucide="trophy" class="w-12 h-12"></i>
             </div>
-            <p class="text-xs sm:text-sm uppercase tracking-[0.35em] text-gold-400 font-bold">
-              A Academia Apresenta
-            </p>
-            <h1 class="font-display text-4xl sm:text-6xl font-extrabold gold-gradient-text leading-tight">
-              OSCAR DOS AMIGOS 2026
-            </h1>
+            <p class="text-xs sm:text-sm uppercase tracking-[0.35em] text-gold-400 font-bold">A Academia Apresenta</p>
+            <h1 class="font-display text-4xl sm:text-6xl font-extrabold gold-gradient-text leading-tight">OSCAR DOS AMIGOS 2026</h1>
             <p class="text-stone-300 text-base sm:text-lg leading-relaxed">
               Com <strong class="text-gold-300">${totalVoters} cédula(s)</strong> apuradas e <strong class="text-gold-300">${categories.length} categorias</strong> em disputa, chegou a hora de abrir os envelopes!
             </p>
@@ -2241,13 +2447,12 @@
                 Começar Premiação <i data-lucide="arrow-right" class="w-5 h-5"></i>
               </button>
             </div>
-          </div>
-        `;
+          </div>`;
         lucide.createIcons();
         return;
       }
 
-      // SLIDE FINAL: ENCERRAMENTO
+      // SLIDE FINAL: ENCERRAMENTO.
       if (currentSlideIndex === totalSlides - 1) {
         stage.innerHTML = `
           <div class="space-y-6 animate-reveal w-full max-w-3xl">
@@ -2256,48 +2461,13 @@
             <div class="pt-4">
               <p class="font-display text-lg text-gold-300">🥂 Parabéns a todos os indicados e vencedores de 2026!</p>
             </div>
-          </div>
-        `;
-        lucide.createIcons();
-        return;
-      }
-
-      // Depois das categorias, cada participante ocupa dois slides consecutivos:
-      // primeiro Antes, depois Depois.
-      const inicioFotos = categories.length + 1;
-      if (currentSlideIndex >= inicioFotos) {
-        const indiceFoto = currentSlideIndex - inicioFotos;
-        const indiceParticipante = Math.floor(indiceFoto / 2);
-        const etapa = indiceFoto % 2 === 0 ? 'antes' : 'depois';
-        const nome = serverPhotoParticipants[indiceParticipante];
-        const par = presentationPhotos[nome];
-        if (!nome) {
-          stage.innerHTML = '<p class="text-stone-300">Nenhuma foto disponível neste slide.</p>';
-          return;
-        }
-        if (!par) {
-          stage.innerHTML = `
-            <div class="space-y-4 animate-reveal">
-              <p class="text-xs uppercase tracking-[0.3em] text-gold-400 font-bold">Envelope Fotográfico</p>
-              <h2 class="font-display text-3xl sm:text-5xl font-bold text-white">${nome}</h2>
-              <p class="text-stone-300">Carregando foto ${etapa === 'antes' ? 'Antes' : 'Depois'}...</p>
-            </div>`;
-          consultarFotoParticipanteServidor(nome);
-          return;
-        }
-        const imagem = etapa === 'antes' ? par.antes : par.depois;
-        stage.innerHTML = `
-          <div class="space-y-5 animate-reveal w-full max-w-5xl">
-            <p class="text-xs sm:text-sm uppercase tracking-[0.35em] text-gold-400 font-bold">${etapa === 'antes' ? 'Antes' : 'Depois'}</p>
-            <h2 class="font-display text-3xl sm:text-5xl font-extrabold gold-gradient-text">${nome}</h2>
-            <img src="${imagem}" alt="Foto ${etapa} de ${nome}" class="mx-auto max-h-[65vh] max-w-full rounded-2xl object-contain shadow-2xl border border-gold-500/30" />
           </div>`;
         lucide.createIcons();
         return;
       }
 
       // SLIDES INTERMEDIÁRIOS: CADA CATEGORIA
-      const catIndex = currentSlideIndex - 1;
+      const catIndex = currentSlideIndex - indicePrimeiraCategoria;
       const category = categories[catIndex];
       const ranking = getCategoryRanking(category.id);
       const isRevealed = Boolean(revealedSlides[category.id]);
@@ -2396,7 +2566,8 @@
 
     function revealWinner(catId) {
       revealedSlides[catId] = true;
-      renderCurrentSlide();
+      presentationRenderKey = null;
+      renderCurrentSlide(true);
 
       if (typeof confetti === 'function') {
         confetti({
