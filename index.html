@@ -99,6 +99,39 @@
       animation: envelopeReveal 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
 
+    /* Cena pós-créditos: modo limpo para projeção/TV. */
+    #view-slides.slides-clean-mode .slide-topbar,
+    #view-slides.slides-clean-mode #slide-counter,
+    #view-slides.slides-clean-mode #btn-prev-slide,
+    #view-slides.slides-clean-mode #btn-next-slide {
+      display: none !important;
+    }
+    #view-slides.slides-clean-mode #slide-stage {
+      max-width: none;
+      width: 100%;
+      padding-left: 3vw;
+      padding-right: 3vw;
+    }
+    .chaos-print-slide img {
+      display: block;
+      width: min(92vw, 1500px);
+      max-height: 80vh;
+      object-fit: contain;
+      margin: 0 auto;
+      border: 2px solid rgba(212, 175, 55, .45);
+      border-radius: 1rem;
+      box-shadow: 0 20px 70px rgba(0,0,0,.65);
+    }
+    .chaos-print-title {
+      font-size: clamp(2.4rem, 5vw, 5rem);
+      line-height: 1.08;
+      letter-spacing: .04em;
+    }
+    .chaos-print-label {
+      font-size: clamp(1.1rem, 2vw, 1.8rem);
+      letter-spacing: .18em;
+    }
+
     /* Scrollbar customizada */
     ::-webkit-scrollbar { width: 8px; height: 8px; }
     ::-webkit-scrollbar-track { background: #120E10; }
@@ -145,8 +178,9 @@
           <i data-lucide="trophy" class="w-5 h-5"></i>
         </div>
         <div>
-          <span class="text-[10px] uppercase tracking-[0.25em] text-gold-400 block font-semibold">Edição de Gala</span>
-          <h1 class="font-display text-base sm:text-lg font-bold gold-gradient-text leading-tight">OSCAR DOS AMIGOS 2026</h1>
+          <span class="text-[10px] uppercase tracking-[0.50em] text-gold-400 block font-semibold">Edição 2026</span>
+          <!--h1 class="font-display text-base sm:text-lg font-bold gold-gradient-text leading-tight">OSCAR DA CASA DO MARCOS 2026</!--h1>-->
+          <h1 class="font-display text-base sm:text-lg font-bold gold-gradient-text leading-tight">OSCAR DA CASA DO MARCOS</h1>
         </div>
       </div>
 
@@ -194,22 +228,8 @@
               <li>Quem votar em si mesmo perde Aura!</li>
               <li>A premiação e a entrega dos troféus ocorrerão no dia 30 de Fevereiro.</li>
             </ol>
-            <p class="mt-3">    Prepare o seu look virtual e faça suas escolhas! 🍿🍾</p>
+            <p class="mt-3">    Traje fino não passa da porta. Sujeito a linchamento. Você foi avisado! 🍿🍾</p>
           </div>
-        </div>
-      </div>
-
-      <!-- Tela de Confirmação Pós-Voto (Oculta inicialmente) -->
-      <div id="vote-success-screen" class="hidden gold-card rounded-3xl p-8 sm:p-12 text-center space-y-6 animate-reveal">
-        <div class="w-20 h-20 mx-auto rounded-full bg-gradient-to-br from-gold-300 via-gold-500 to-gold-700 flex items-center justify-center text-black shadow-2xl shadow-gold-500/30">
-          <i data-lucide="award" class="w-10 h-10"></i>
-        </div>
-        <div class="space-y-2">
-          <span class="text-xs uppercase tracking-[0.25em] text-gold-400 font-semibold">Envelope Lacrado</span>
-          <h3 class="font-display text-2xl sm:text-3xl font-bold gold-gradient-text">Voto Registrado na Academia!</h3>
-          <p id="voter-thank-you-msg" class="text-stone-300 text-sm sm:text-base max-w-md mx-auto">
-            Obrigado pelo seu voto! Seus palpites já estão no cofre oficial da premiação.
-          </p>
         </div>
       </div>
 
@@ -258,17 +278,17 @@
                 <i data-lucide="camera" class="w-4 h-4"></i>
               </span>
               <h3 class="font-display text-base sm:text-lg font-bold text-gold-200">
-                Envelope bacana: Foto do mini você
+                Foto de Antes e Depois <span class="text-red-400 text-sm">*</span>
               </h3>
             </div>
             <p class="text-xs sm:text-sm text-stone-400">
-              Anexe duas fotos suas: Uma do mini você e outra de agora para adivinhar quem é quem. Se não quiser, pode pular.
+              Anexe uma foto do mini você e outra de agora para adivinhar quem é quem. As duas fotos são obrigatórias para registrar o voto.
             </p>
             <!-- Área de Upload de Fotos (Antes e Depois) -->
             <div class="space-y-3">
               <div class="flex items-center justify-between">
-                <label class="text-sm font-medium text-stone-200">
-                  Registro Fotográfico (Antes e Depois)
+                <label class="text-sm font-medium text-stone-900">
+                  Parabéns, você achou um easter egg! Agora anexe as fotos.
                 </label>
                 <span class="text-xs text-stone-400">JPG, PNG, WEBP ou HEIC</span>
               </div>
@@ -281,6 +301,7 @@
                   id="foto-antes"
                   name="foto_antes"
                   accept="image/*,.heic,.heif"
+                  aria-required="true"
                   class="hidden"
                   onchange="previewImage(this, 'preview-antes', 'placeholder-antes', 'btn-remove-antes')"
                 />
@@ -292,8 +313,8 @@
                   <!-- Placeholder inicial -->
                   <div id="placeholder-antes" class="flex flex-col items-center justify-center p-4 text-center">
                     <i data-lucide="camera" class="w-7 h-7 text-gold-400 mb-2 group-hover:scale-110 transition"></i>
-                    <span class="text-xs font-semibold uppercase tracking-wider text-stone-300">Foto Antes</span>
-                    <span class="text-[11px] text-stone-500 mt-1">Clique para anexar</span>
+                    <span class="text-xs font-semibold uppercase tracking-wider text-stone-300">Foto Antes <span class="text-red-400">*</span></span>
+                    <span class="text-[11px] text-stone-500 mt-1">Obrigatória · clique para anexar</span>
                   </div>
 
                   <!-- Pré-visualização da imagem -->
@@ -324,6 +345,7 @@
                   id="foto-depois"
                   name="foto_depois"
                   accept="image/*,.heic,.heif"
+                  aria-required="true"
                   class="hidden"
                   onchange="previewImage(this, 'preview-depois', 'placeholder-depois', 'btn-remove-depois')"
                 />
@@ -335,8 +357,8 @@
                   <!-- Placeholder inicial -->
                   <div id="placeholder-depois" class="flex flex-col items-center justify-center p-4 text-center">
                     <i data-lucide="sparkles" class="w-7 h-7 text-gold-400 mb-2 group-hover:scale-110 transition"></i>
-                    <span class="text-xs font-semibold uppercase tracking-wider text-stone-300">Foto Depois</span>
-                    <span class="text-[11px] text-stone-500 mt-1">Clique para anexar</span>
+                    <span class="text-xs font-semibold uppercase tracking-wider text-stone-300">Foto Depois <span class="text-red-400">*</span></span>
+                    <span class="text-[11px] text-stone-500 mt-1">Obrigatória · clique para anexar</span>
                   </div>
 
                   <!-- Pré-visualização da imagem -->
@@ -365,7 +387,11 @@
           <script>
             async function previewImage(input, previewId, placeholderId, removeBtnId) {
               const file = input.files && input.files[0];
-              if (!file) return;
+              if (!file) {
+                // Seleção cancelada: mantém a prévia coerente com o campo (vazio).
+                removeImage(input.id, previewId, placeholderId, removeBtnId);
+                return;
+              }
               const ehHeic = ehArquivoHeic(file);
               if (!ehHeic && file.type && !file.type.startsWith('image/')) {
                 input.value = '';
@@ -388,6 +414,7 @@
                   preview.classList.remove('hidden');
                   placeholder.classList.add('hidden');
                   removeBtn.classList.remove('hidden');
+                  marcarFotoObrigatoria(input.id, false);
                 };
                 reader.onerror = function () {
                   showToast('Não foi possível gerar a prévia desta foto.', 'error');
@@ -412,6 +439,41 @@
               removeBtn.classList.add('hidden');
             }
           </script>
+        </div>
+
+        <!-- Bloco: Prints do Caos (anônimo, opcional) — enviado junto com o voto -->
+        <div id="chaos-prints-block" class="gold-card rounded-2xl p-5 sm:p-6 space-y-4">
+          <div class="flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-lg bg-gold-500/20 border border-gold-500/40 text-gold-400 flex items-center justify-center">
+              <i data-lucide="message-square-warning" class="w-4 h-4"></i>
+            </span>
+            <h3 class="font-display text-base sm:text-lg font-bold text-gold-200">
+              Prints do Caos <span class="text-xs font-sans font-medium text-stone-400">(opcional)</span>
+            </h3>
+          </div>
+          <p class="text-xs sm:text-sm text-stone-400">
+            Envie os registros mais caóticos. Os arquivos serão exibidos anonimamente na cena pós-créditos.
+          </p>
+
+          <div class="rounded-2xl border border-emerald-500/30 bg-emerald-950/20 p-3.5 text-center">
+            <p class="text-emerald-200 text-sm font-semibold">Envio sem identificação</p>
+            <p class="text-emerald-100/75 text-xs mt-1">
+              Seu nome não é enviado junto com os prints, e o sistema não associa as imagens ao seu voto nem grava quem enviou cada uma.
+            </p>
+          </div>
+
+          <div class="space-y-3">
+            <label for="chaos-print-input" class="flex flex-col items-center justify-center min-h-32 rounded-2xl border-2 border-dashed border-gold-500/40 hover:border-gold-400 bg-black/30 cursor-pointer transition p-5 text-center">
+              <i data-lucide="images" class="w-9 h-9 text-gold-300 mb-2"></i>
+              <span class="font-display text-lg font-bold text-gold-200">Selecionar prints</span>
+              <span class="text-sm text-stone-400 mt-1">Você pode selecionar várias imagens de uma vez</span>
+              <span class="text-xs text-stone-500 mt-2">JPG, PNG, WEBP ou HEIC · até 6 imagens por envio</span>
+            </label>
+            <input id="chaos-print-input" type="file" accept="image/*,.heic,.heif" multiple class="hidden" onchange="handlePrintFilesSelected(this)" />
+            <div id="chaos-print-preview" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
+            <p id="chaos-print-status" class="text-xs sm:text-sm text-stone-400 text-center sm:text-left">Nenhuma imagem selecionada.</p>
+          </div>
+          <p class="text-[11px] text-stone-500 text-center">Não inclua informações pessoais ou conteúdo que não queira exibir para todo o grupo.</p>
         </div>
 
         <!-- Botão de Enviar Voto -->
@@ -542,25 +604,38 @@
   </main>
 
   <!-- ========================================== -->
+  <!-- TELA FINAL: SOMENTE A MENSAGEM DE AGRADECIMENTO -->
+  <!-- Só é exibida após a confirmação real do Apps Script. -->
+  <!-- ========================================== -->
+  <section id="thank-you-screen" class="hidden flex-1 w-full min-h-screen items-center justify-center px-6 py-12 text-center" role="status" aria-live="polite">
+    <p id="thank-you-message" class="animate-reveal max-w-3xl mx-auto font-display font-extrabold gold-gradient-text leading-tight text-3xl sm:text-5xl md:text-6xl"></p>
+  </section>
+
+  <!-- ========================================== -->
   <!-- MODO APRESENTAÇÃO (SLIDES EM TELA CHEIA)   -->
   <!-- ========================================== -->
   <div id="view-slides" class="fixed inset-0 z-50 hidden bg-[#070506] flex-col justify-between overflow-y-auto">
+    <div class="absolute top-3 right-3 z-30 flex items-center gap-2">
+      <button id="btn-fullscreen-slides" type="button" onclick="toggleSlidesFullscreen()" title="Alternar tela cheia" aria-label="Alternar tela cheia" class="px-3 py-2 rounded-xl bg-black/70 border border-gold-500/40 text-gold-200 hover:bg-gold-500/20 text-sm font-semibold shadow-lg">
+        <i data-lucide="maximize" class="w-4 h-4"></i>
+      </button>
+      <button type="button" onclick="exitSlides()" title="Sair da apresentação" aria-label="Sair da apresentação" class="px-3 py-2 rounded-xl bg-black/70 border border-white/20 text-white hover:bg-red-900/70 text-sm font-semibold shadow-lg">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
     <!-- Fundo decorativo de palco -->
     <div class="fixed inset-0 pointer-events-none" style="background: radial-gradient(circle at 50% 15%, rgba(160, 20, 40, 0.32) 0%, transparent 60%), radial-gradient(circle at 50% 85%, rgba(212, 175, 55, 0.12) 0%, transparent 50%);"></div>
 
     <!-- Barra Superior do Slide -->
-    <div class="relative z-10 flex items-center justify-between px-4 sm:px-8 py-4 border-b border-gold-500/20 bg-black/50 backdrop-blur-md">
+    <div class="slide-topbar relative z-10 flex items-center justify-between px-4 sm:px-8 py-4 border-b border-gold-500/20 bg-black/50 backdrop-blur-md">
       <div class="flex items-center gap-3">
         <i data-lucide="trophy" class="w-5 h-5 text-gold-400"></i>
-        <span class="font-display text-sm sm:text-base font-bold gold-gradient-text tracking-wider">OSCAR DOS AMIGOS 2026</span>
+        <span class="font-display text-sm sm:text-base font-bold gold-gradient-text tracking-wider">OSCAR DA CASA DO MARCOS</span>
       </div>
       <div class="flex items-center gap-3">
         <span id="slide-counter" class="text-xs sm:text-sm font-semibold text-gold-300 bg-gold-500/10 border border-gold-500/30 px-3 py-1 rounded-full">
           Slide 1 / 12
         </span>
-        <button onclick="exitSlides()" class="px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs sm:text-sm font-medium flex items-center gap-1.5 transition">
-          <i data-lucide="x" class="w-4 h-4"></i> Sair
-        </button>
       </div>
     </div>
 
@@ -591,6 +666,11 @@
     // =========================================================================
     // 1. DADOS INICIAIS E CONSTANTES
     // =========================================================================
+    // Etapa futura de mídia extra entre Antes/Depois e a abertura.
+    // Para ativar no futuro, altere a flag e preencha EXTRA_PHOTOS com URLs ou data URLs.
+    const ENABLE_EXTRA_PHOTOS_SLIDE = false;
+    const EXTRA_PHOTOS = [];
+
     // Lista oficial carregada dinamicamente da aba "Participantes" do Google Sheets
     let MEMBERS = [];
 
@@ -701,6 +781,18 @@
     let presentationPreloadErrors = [];
     let presentationRenderKey = null;
     let presentationLoadToken = 0;
+    let presentationPhotosPreloadDone = false;
+    let presentationChaosPreloadDone = false;
+    let presentationChaosPrints = [];
+    let chaosPrintsSelecionados = [];
+    let chaosPrintUploadPending = false;
+    let chaosPrintsEmPreparo = 0;
+    // Etapa intermediária do envio unificado: prints anônimos enviados antes do voto.
+    let submissaoEmPrints = null;
+    let timeoutPrintsVoto = null;
+    // Quando verdadeiro, a tela final de agradecimento está ativa (nada além dela é exibido).
+    let telaFinalAtiva = false;
+    let slidesFullscreenFallback = false;
 
 
     // =========================================================================
@@ -725,7 +817,7 @@
 
         if (e.key === 'ArrowRight') nextSlide();
         if (e.key === 'ArrowLeft') prevSlide();
-        if (e.key === 'Escape') exitSlides();
+        if (e.key === 'Escape' && !document.fullscreenElement) exitSlides();
         if (e.key === ' ' || e.key === 'Enter') {
           const revealBtn = document.getElementById('btn-reveal-winner');
           if (revealBtn) {
@@ -734,6 +826,8 @@
           }
         }
       });
+
+      document.addEventListener('fullscreenchange', atualizarEstadoTelaCheiaSlides);
     });
 
     function renderEstadoCarregamentoInicial() {
@@ -1097,6 +1191,48 @@
         return;
       }
 
+      // Resposta do envio anônimo de Prints do Caos (etapa do envio unificado do voto).
+      if (resposta.envioPrintsCaos === true) {
+        chaosPrintUploadPending = false;
+        if (timeoutPrintsVoto) {
+          clearTimeout(timeoutPrintsVoto);
+          timeoutPrintsVoto = null;
+        }
+
+        const submissao = submissaoEmPrints;
+        submissaoEmPrints = null;
+        if (!submissao) return; // resposta tardia sem envio em andamento
+
+        if (resposta.sucesso) {
+          // Marca os prints já gravados para nunca serem reenviados em uma nova tentativa.
+          chaosPrintsSelecionados.forEach(item => {
+            if (submissao.itensPrints.includes(item)) item.enviado = true;
+          });
+          renderChaosPrintPreviews();
+          enviarVotoAoServidor(submissao);
+        } else {
+          envioVotoPendente = null;
+          liberarBotaoEnvio();
+          renderChaosPrintPreviews();
+          showToast((resposta.mensagem || 'Não foi possível enviar os prints.') + ' Seu voto ainda não foi enviado; tente novamente.', 'error');
+        }
+        return;
+      }
+
+      // Resposta do lote de Prints do Caos, consultado apenas pelo administrador.
+      if (resposta.apresentacaoPrintsCaosLote === true) {
+        presentationChaosPreloadDone = true;
+        if (!resposta.sucesso || !Array.isArray(resposta.prints)) {
+          presentationPreloadErrors.push(resposta.mensagem || 'Não foi possível carregar os Prints do Caos.');
+          presentationChaosPrints = [];
+        } else {
+          presentationChaosPrints = resposta.prints
+            .filter(item => item && typeof item.imagem === 'string' && item.imagem.startsWith('data:image/'));
+        }
+        verificarPreloadMidiasApresentacao();
+        return;
+      }
+
       // Bloqueio do servidor em uma operação restrita
       if (!resposta.sucesso && resposta.erro === 'Acesso negado: administrador não autenticado.' &&
           resposta.autenticacaoAdmin !== true) {
@@ -1231,7 +1367,8 @@
             ? nomesRecebidos.filter(nome => MEMBERS.includes(nome))
             : nomesRecebidos.map(nome => String(nome || '').trim()).filter(Boolean);
         }
-        finalizarPreloadApresentacao();
+        presentationPhotosPreloadDone = true;
+        verificarPreloadMidiasApresentacao();
         return;
       }
 
@@ -1401,7 +1538,6 @@
         populateVoterDropdown();
         updateBadgesAndResults();
         concluirEnvioVoto(voto.voter);
-        showToast(resposta.mensagem || 'Voto registrado com sucesso!', 'success');
 
         consultarResultadosServidor(true);
       } else {
@@ -1641,15 +1777,57 @@
       if (!botao) return;
       botao.disabled = false;
       botao.innerHTML = botao.dataset.htmlOriginal || '<i data-lucide="send" class="w-5 h-5"></i> LACRAR E ENVIAR VOTO';
+      renderChaosPrintPreviews();
       lucide.createIcons();
     }
 
+    // Substitui TODA a interface pela mensagem de agradecimento.
+    // Chamada somente depois da confirmação real de sucesso do Apps Script.
     function concluirEnvioVoto(voter) {
-      document.getElementById('oscar-form').classList.add('hidden');
-      document.getElementById('vote-success-screen').classList.remove('hidden');
-      document.getElementById('voter-thank-you-msg').innerHTML = `Obrigado, <strong class="text-gold-300">${voter}</strong>! Seus palpites foram lacrados no cofre da Academia.`;
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      lucide.createIcons();
+      telaFinalAtiva = true;
+
+      // Remove toasts existentes e impede novos.
+      const toasts = document.getElementById('toast-container');
+      if (toasts) {
+        toasts.innerHTML = '';
+        toasts.style.display = 'none';
+      }
+
+      // Oculta cabeçalho, navegação, formulário, modal e qualquer outra área.
+      const cabecalho = document.querySelector('header');
+      const principal = document.querySelector('main');
+      const modal = document.getElementById('custom-modal');
+      const slides = document.getElementById('view-slides');
+      [cabecalho, principal, modal, slides].forEach(el => {
+        if (!el) return;
+        el.classList.add('hidden');
+        el.classList.remove('flex');
+        el.style.display = 'none';
+      });
+      document.body.style.overflow = '';
+
+      // Mensagem montada com textContent (o nome nunca é interpretado como HTML).
+      const mensagem = document.getElementById('thank-you-message');
+      mensagem.textContent = '';
+      mensagem.appendChild(document.createTextNode('Obrigado, ' + voter + '!'));
+      mensagem.appendChild(document.createElement('br'));
+      const complemento = document.createElement('span');
+      complemento.className = 'block mt-4 text-xl sm:text-3xl md:text-4xl';
+      complemento.textContent = 'Seu voto foi registrado com sucesso.';
+      mensagem.appendChild(complemento);
+
+      const tela = document.getElementById('thank-you-screen');
+      tela.classList.remove('hidden');
+      tela.classList.add('flex');
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+
+    // Destaca (ou limpa o destaque de) uma foto obrigatória ausente.
+    function marcarFotoObrigatoria(inputId, faltando) {
+      const rotulo = document.querySelector(`label[for="${inputId}"]`);
+      if (!rotulo) return;
+      rotulo.classList.toggle('border-red-500', faltando);
+      rotulo.classList.toggle('border-stone-700', !faltando);
     }
 
     // Identifica HEIC/HEIF mesmo quando o iPhone não informa o MIME corretamente.
@@ -1749,6 +1927,7 @@
 
     async function handleVoteSubmit(e) {
       e.preventDefault();
+      if (telaFinalAtiva) return;
       if (!participantesCarregados || !MEMBERS.length) {
         showToast('A lista oficial de participantes ainda não foi carregada.', 'error');
         return;
@@ -1778,13 +1957,24 @@
         return;
       }
 
+      // Fotos Antes e Depois são OBRIGATÓRIAS (validação em JavaScript, independente do HTML).
       const inputAntes = document.getElementById('foto-antes');
       const inputDepois = document.getElementById('foto-depois');
       const temAntes = Boolean(inputAntes.files && inputAntes.files.length);
       const temDepois = Boolean(inputDepois.files && inputDepois.files.length);
-      if (temAntes !== temDepois) {
-        showToast('Para participar do envelope de fotos, envie as duas imagens: Antes e Depois. Ou remova a foto selecionada para votar sem imagens.', 'error');
-        (temAntes ? inputDepois : inputAntes).scrollIntoView({ behavior: 'smooth', block: 'center' });
+      marcarFotoObrigatoria('foto-antes', !temAntes);
+      marcarFotoObrigatoria('foto-depois', !temDepois);
+      if (!temAntes || !temDepois) {
+        let mensagemFoto = 'Anexe as duas fotos obrigatórias: Antes e Depois.';
+        if (!temAntes && temDepois) mensagemFoto = 'Anexe a foto Antes para registrar seu voto.';
+        if (temAntes && !temDepois) mensagemFoto = 'Anexe a foto Depois para registrar seu voto.';
+        showToast(mensagemFoto, 'error');
+        (!temAntes ? inputAntes : inputDepois).scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
+
+      if (chaosPrintsEmPreparo > 0) {
+        showToast('Aguarde: as imagens dos Prints do Caos ainda estão sendo preparadas.', 'info');
         return;
       }
 
@@ -1804,30 +1994,95 @@
       if (botao) {
         if (!botao.dataset.htmlOriginal) botao.dataset.htmlOriginal = botao.innerHTML;
         botao.disabled = true;
-        botao.textContent = temAntes ? 'PREPARANDO FOTOS E ENVIANDO...' : 'ENVIANDO VOTO...';
+        botao.textContent = 'PREPARANDO FOTOS E ENVIANDO...';
       }
+      renderChaosPrintPreviews();
 
       try {
-        const fotos = temAntes
-          ? {
-              antes: await converterFotoParaPayload(inputAntes),
-              depois: await converterFotoParaPayload(inputDepois)
-            }
-          : {};
+        const fotos = {
+          antes: await converterFotoParaPayload(inputAntes),
+          depois: await converterFotoParaPayload(inputDepois)
+        };
+        if (!fotos.antes || !fotos.depois) {
+          throw new Error('As fotos Antes e Depois são obrigatórias para registrar o voto.');
+        }
 
-        enviarPayloadAppsScript({
-          nome: voto.voter,
-          respostas: voto.answers,
-          fotos: fotos
-        });
+        const submissao = {
+          voto,
+          fotos,
+          // Somente prints ainda não gravados (evita duplicar em uma nova tentativa).
+          itensPrints: chaosPrintsSelecionados.filter(item => !item.enviado)
+        };
+
+        if (submissao.itensPrints.length) {
+          enviarPrintsDoVoto(submissao);
+        } else {
+          enviarVotoAoServidor(submissao);
+        }
       } catch (erro) {
         envioVotoPendente = null;
+        submissaoEmPrints = null;
+        chaosPrintUploadPending = false;
         liberarBotaoEnvio();
         showToast(erro.message || 'Não foi possível preparar ou enviar o voto.', 'error');
         return;
       }
+    }
 
-      showToast(temAntes ? 'Voto e fotos enviados. Aguardando confirmação...' : 'Voto enviado sem fotos. Aguardando confirmação...', 'info');
+    // Etapa 1 (somente se houver prints): envia as imagens de forma anônima.
+    // O payload contém apenas as imagens; nunca o nome do participante.
+    function enviarPrintsDoVoto(submissao) {
+      const botao = document.querySelector('#oscar-form button[type="submit"]');
+      chaosPrintUploadPending = true;
+      submissaoEmPrints = submissao;
+
+      const prints = submissao.itensPrints.map(({ mimeType, base64 }) => ({ mimeType, base64 }));
+      try {
+        enviarPayloadAppsScript({ acao: 'enviarPrintsCaos', prints });
+      } catch (erro) {
+        chaosPrintUploadPending = false;
+        submissaoEmPrints = null;
+        envioVotoPendente = null;
+        liberarBotaoEnvio();
+        showToast(erro.message || 'Não foi possível iniciar o envio dos prints.', 'error');
+        return;
+      }
+
+      if (botao) botao.textContent = 'ENVIANDO PRINTS ANONIMAMENTE...';
+      showToast('Enviando prints anonimamente...', 'info');
+
+      if (timeoutPrintsVoto) clearTimeout(timeoutPrintsVoto);
+      timeoutPrintsVoto = setTimeout(function() {
+        if (!submissaoEmPrints) return;
+        submissaoEmPrints = null;
+        chaosPrintUploadPending = false;
+        envioVotoPendente = null;
+        liberarBotaoEnvio();
+        showToast('Não recebemos a confirmação dos prints. Seu voto ainda não foi enviado; tente novamente.', 'error');
+      }, 45000);
+    }
+
+    // Etapa 2: envia o voto com o par de fotos. A tela de agradecimento só aparece
+    // quando o Apps Script devolver sucesso (tratado no listener de mensagens).
+    function enviarVotoAoServidor(submissao) {
+      const botao = document.querySelector('#oscar-form button[type="submit"]');
+      if (botao) botao.textContent = 'ENVIANDO VOTO...';
+
+      try {
+        enviarPayloadAppsScript({
+          nome: submissao.voto.voter,
+          respostas: submissao.voto.answers,
+          fotos: submissao.fotos
+        });
+      } catch (erro) {
+        envioVotoPendente = null;
+        liberarBotaoEnvio();
+        showToast(erro.message || 'Não foi possível enviar o voto.', 'error');
+        return;
+      }
+
+      showToast('Voto e fotos enviados. Aguardando confirmação...', 'info');
+      if (timeoutEnvioVoto) clearTimeout(timeoutEnvioVoto);
       timeoutEnvioVoto = setTimeout(function() {
         if (!envioVotoPendente) return;
         showToast('Ainda não recebemos a confirmação. Não envie novamente; confira a planilha antes de tentar outra vez.', 'error');
@@ -1841,10 +2096,137 @@
       removeImage('foto-antes', 'preview-antes', 'placeholder-antes', 'btn-remove-antes');
       removeImage('foto-depois', 'preview-depois', 'placeholder-depois', 'btn-remove-depois');
       document.getElementById('voter-status-badge').classList.add('hidden');
-      document.getElementById('vote-success-screen').classList.add('hidden');
+      chaosPrintsSelecionados = [];
+      renderChaosPrintPreviews();
       document.getElementById('oscar-form').classList.remove('hidden');
       renderVoteCategories();
       window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // =========================================================================
+    // ENVIO ANÔNIMO DE PRINTS DO CAOS
+    // Não lê o seletor de votante e nunca inclui identidade no payload.
+    // =========================================================================
+    async function handlePrintFilesSelected(input) {
+      const arquivos = Array.from(input.files || []);
+      input.value = '';
+      if (!arquivos.length) return;
+
+      if (envioVotoPendente) {
+        showToast('Aguarde o envio do voto terminar para alterar os prints.', 'info');
+        return;
+      }
+
+      const limite = 6;
+      const vagas = limite - chaosPrintsSelecionados.length - chaosPrintsEmPreparo;
+      if (vagas <= 0) {
+        showToast('O limite é de 6 prints por envio.', 'error');
+        return;
+      }
+      if (arquivos.length > vagas) {
+        showToast(`Você pode adicionar mais ${vagas} imagem(ns) nesta seleção.`, 'info');
+      }
+
+      const aProcessar = arquivos.slice(0, vagas);
+      chaosPrintsEmPreparo += aProcessar.length;
+
+      for (const arquivo of aProcessar) {
+        try {
+          const preparado = await converterPrintParaPayload(arquivo);
+          chaosPrintsSelecionados.push({
+            mimeType: preparado.mimeType,
+            base64: preparado.base64,
+            preview: `data:${preparado.mimeType};base64,${preparado.base64}`,
+            enviado: false
+          });
+        } catch (erro) {
+          console.error('Falha ao preparar print:', erro);
+          showToast(erro.message || 'Não foi possível preparar uma das imagens.', 'error');
+        } finally {
+          chaosPrintsEmPreparo = Math.max(0, chaosPrintsEmPreparo - 1);
+        }
+        renderChaosPrintPreviews();
+      }
+    }
+
+    async function converterPrintParaPayload(file) {
+      if (!ehArquivoHeic(file) && file.type && !file.type.startsWith('image/')) {
+        throw new Error('Selecione somente arquivos de imagem.');
+      }
+      const arquivoProcessado = ehArquivoHeic(file) ? await converterHeicParaJpeg(file) : file;
+      const origem = await decodificarImagemParaCanvas(arquivoProcessado);
+      try {
+        const limite = 1600;
+        const escala = Math.min(1, limite / Math.max(origem.largura, origem.altura));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(origem.largura * escala));
+        canvas.height = Math.max(1, Math.round(origem.altura * escala));
+        const contexto = canvas.getContext('2d');
+        if (!contexto) throw new Error('Não foi possível preparar esta imagem.');
+        contexto.drawImage(origem.imagem, 0, 0, canvas.width, canvas.height);
+
+        let dataUrl = '';
+        for (const qualidade of [0.82, 0.72, 0.62, 0.52, 0.42]) {
+          dataUrl = canvas.toDataURL('image/jpeg', qualidade);
+          if ((dataUrl.split(',')[1] || '').length <= 560000) break;
+        }
+        const base64 = dataUrl.split(',')[1] || '';
+        if (!base64 || base64.length > 600000) {
+          throw new Error('Uma imagem excedeu o limite após compressão. Escolha um arquivo menor.');
+        }
+        return { mimeType: 'image/jpeg', base64 };
+      } finally {
+        origem.limpar();
+      }
+    }
+
+    function renderChaosPrintPreviews() {
+      const container = document.getElementById('chaos-print-preview');
+      const status = document.getElementById('chaos-print-status');
+      if (!container || !status) return;
+
+      const bloqueado = Boolean(envioVotoPendente) || chaosPrintUploadPending;
+      const inputPrints = document.getElementById('chaos-print-input');
+      if (inputPrints) inputPrints.disabled = bloqueado;
+
+      container.innerHTML = '';
+      chaosPrintsSelecionados.forEach((item, indice) => {
+        const card = document.createElement('div');
+        card.className = 'relative rounded-xl overflow-hidden border border-gold-500/30 bg-black/40 aspect-square';
+        const imagem = document.createElement('img');
+        imagem.src = item.preview;
+        imagem.alt = `Prévia do print ${indice + 1}`;
+        imagem.className = 'w-full h-full object-contain';
+        card.appendChild(imagem);
+
+        if (item.enviado) {
+          // Já gravado no servidor: não pode ser removido nem reenviado.
+          const selo = document.createElement('span');
+          selo.className = 'absolute bottom-2 left-2 px-2 py-0.5 rounded-full bg-emerald-900/90 border border-emerald-500/40 text-emerald-200 text-[11px] font-semibold';
+          selo.textContent = 'Enviado ✓';
+          card.appendChild(selo);
+        } else if (!bloqueado) {
+          const remover = document.createElement('button');
+          remover.type = 'button';
+          remover.className = 'absolute top-2 right-2 w-9 h-9 rounded-full bg-black/80 border border-white/20 text-white hover:bg-red-700 text-xl font-bold';
+          remover.textContent = '×';
+          remover.title = 'Remover esta imagem';
+          remover.setAttribute('aria-label', `Remover print ${indice + 1}`);
+          remover.addEventListener('click', () => {
+            if (envioVotoPendente) return;
+            const posicao = chaosPrintsSelecionados.indexOf(item);
+            if (posicao >= 0) chaosPrintsSelecionados.splice(posicao, 1);
+            renderChaosPrintPreviews();
+          });
+          card.appendChild(remover);
+        }
+        container.appendChild(card);
+      });
+
+      status.textContent = chaosPrintsSelecionados.length
+        ? `${chaosPrintsSelecionados.length} de 6 imagem(ns) preparada(s).`
+        : 'Nenhuma imagem selecionada.';
+      lucide.createIcons();
     }
 
     // =========================================================================
@@ -2132,7 +2514,7 @@
     }
 
     function copySummaryText() {
-      let text = `🏆 RESULTADOS — OSCAR DOS AMIGOS 2026 (${serverVoters.length} votos)\n\n`;
+      let text = `🏆 RESULTADOS - NOITE DE OSCAR 2026 (${serverVoters.length} votos)\n\n`;
       categories.forEach(cat => {
         const ranking = getCategoryRanking(cat.id);
         text += `${cat.title}\n`;
@@ -2192,9 +2574,38 @@
     // =========================================================================
     // 7. MODO APRESENTAÇÃO (SLIDES EM TELA CHEIA)
     // =========================================================================
+    function getPresentationPhotoCount() {
+      return serverPhotoParticipants.length * 2;
+    }
+
+    function getExtraPhotosCount() {
+      return ENABLE_EXTRA_PHOTOS_SLIDE && Array.isArray(EXTRA_PHOTOS) ? EXTRA_PHOTOS.length : 0;
+    }
+
+    function getAwardOpeningIndex() {
+      return 1 + getPresentationPhotoCount() + getExtraPhotosCount();
+    }
+
+    function getFirstCategoryIndex() {
+      return getAwardOpeningIndex() + 1;
+    }
+
+    function getClosingSlideIndex() {
+      return getFirstCategoryIndex() + categories.length;
+    }
+
+    function getChaosIntroSlideIndex() {
+      return getClosingSlideIndex() + 1;
+    }
+
+    function getChaosPrintsStartIndex() {
+      return getChaosIntroSlideIndex() + 1;
+    }
+
     function getTotalSlidesCount() {
-      // Capa/preparação + pares Antes/Depois + abertura + categorias + encerramento.
-      return 1 + (serverPhotoParticipants.length * 2) + categories.length + 2;
+      // Capa + Antes/Depois + mídia extra opcional + abertura + categorias
+      // + encerramento + abertura pós-créditos + um slide para cada print.
+      return getChaosPrintsStartIndex() + presentationChaosPrints.length;
     }
 
     function openSlides() {
@@ -2211,6 +2622,9 @@
       presentationPreloadErrors = [];
       presentationPhotos = {};
       serverPhotoParticipants = [];
+      presentationChaosPrints = [];
+      presentationPhotosPreloadDone = false;
+      presentationChaosPreloadDone = false;
       const token = ++presentationLoadToken;
 
       const slidesView = document.getElementById('view-slides');
@@ -2231,7 +2645,7 @@
           </div>
           <p class="text-xs uppercase tracking-[0.35em] text-gold-400 font-bold">Preparando a noite de gala</p>
           <h2 class="font-display text-2xl sm:text-4xl font-bold gold-gradient-text">Organizando os envelopes...</h2>
-          <p class="text-stone-300 text-sm">Carregando fotos, votos e categorias para uma apresentação contínua.</p>
+          <p class="text-stone-300 text-sm">Carregando...</p>
           <div class="w-12 h-12 mx-auto border-4 border-gold-500/30 border-t-gold-400 rounded-full animate-spin"></div>
         </div>`;
       lucide.createIcons();
@@ -2240,6 +2654,7 @@
       consultarResultadosParaApresentacao(token);
       consultarCategoriasParaApresentacao(token);
       consultarFotosLoteServidor();
+      consultarPrintsCaosLoteServidor();
       iniciarTimeoutPreloadApresentacao(token);
     }
 
@@ -2247,6 +2662,8 @@
       window.setTimeout(() => {
         if (token !== presentationLoadToken || !presentationPreloadPending) return;
         presentationPreloadPending = false;
+        presentationPhotosPreloadDone = true;
+        presentationChaosPreloadDone = true;
         presentationPreloadErrors.push('O pré-carregamento excedeu o tempo limite.');
         renderCurrentSlide(true);
         showToast('A apresentação foi iniciada com dados parcialmente carregados. Confira a conexão.', 'error');
@@ -2302,31 +2719,58 @@
         enviarPayloadAppsScript({ acao: 'consultarFotosLote', adminKey: adminKey });
       } catch (erro) {
         presentationPreloadErrors.push(erro.message || 'Falha ao carregar as fotos.');
-        finalizarPreloadApresentacao();
+        presentationPhotosPreloadDone = true;
+        verificarPreloadMidiasApresentacao();
         return;
       }
       if (timeoutConsultaFotos) clearTimeout(timeoutConsultaFotos);
       timeoutConsultaFotos = setTimeout(() => {
         if (!presentationPreloadPending) return;
         presentationPreloadErrors.push('O carregamento das fotos demorou demais.');
-        finalizarPreloadApresentacao();
+        presentationPhotosPreloadDone = true;
+        verificarPreloadMidiasApresentacao();
       }, 45000);
     }
 
+    function consultarPrintsCaosLoteServidor() {
+      if (!estaAdminAutenticado()) {
+        presentationChaosPreloadDone = true;
+        verificarPreloadMidiasApresentacao();
+        return;
+      }
+      try {
+        enviarPayloadAppsScript({ acao: 'consultarPrintsCaosLote', adminKey: adminKey });
+      } catch (erro) {
+        presentationPreloadErrors.push(erro.message || 'Falha ao carregar os Prints do Caos.');
+        presentationChaosPreloadDone = true;
+        verificarPreloadMidiasApresentacao();
+      }
+    }
+
+    function verificarPreloadMidiasApresentacao() {
+      if (presentationPhotosPreloadDone && presentationChaosPreloadDone) {
+        finalizarPreloadApresentacao();
+      }
+    }
+
     function concluirPreloadFotosSemDados() {
-      if (presentationPreloadPending) finalizarPreloadApresentacao();
+      if (!presentationPreloadPending) return;
+      presentationPhotosPreloadDone = true;
+      verificarPreloadMidiasApresentacao();
     }
 
     function verificarPreloadParcial() {
-      // Se as consultas de resultados/categorias falharem, não travamos a apresentação.
+      // Falhas em resultados/categorias não devem antecipar a conclusão das mídias.
+      // A apresentação só libera a capa quando ambos os lotes de imagens responderem.
       if (!consultaResultadosPendente && !consultaCategoriasPendente &&
           !consultaFotoPendente) {
-        if (serverPhotoParticipants.length === 0) finalizarPreloadApresentacao();
+        verificarPreloadMidiasApresentacao();
       }
     }
 
     function finalizarPreloadApresentacao() {
       if (!presentationPreloadPending) return;
+      if (!presentationPhotosPreloadDone || !presentationChaosPreloadDone) return;
       presentationPreloadPending = false;
       if (timeoutConsultaFotos) { clearTimeout(timeoutConsultaFotos); timeoutConsultaFotos = null; }
       renderCurrentSlide(true);
@@ -2337,6 +2781,12 @@
     }
 
     function exitSlides() {
+      if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
+      slidesFullscreenFallback = false;
+      const slidesContainer = document.getElementById('view-slides');
+      if (slidesContainer) slidesContainer.classList.remove('slides-clean-mode');
       presentationPreloadPending = false;
       presentationRenderKey = null;
       presentationLoadToken++;
@@ -2367,11 +2817,15 @@
     function renderCurrentSlide(force = false) {
       if (presentationPreloadPending && !force) return;
 
-      const fotoCount = serverPhotoParticipants.length * 2;
-      const indiceAbertura = 1 + fotoCount;
-      const indicePrimeiraCategoria = indiceAbertura + 1;
+      const fotoCount = getPresentationPhotoCount();
+      const extraCount = getExtraPhotosCount();
+      const indiceAbertura = getAwardOpeningIndex();
+      const indicePrimeiraCategoria = getFirstCategoryIndex();
+      const indiceEncerramento = getClosingSlideIndex();
+      const indicePosCreditos = getChaosIntroSlideIndex();
+      const indicePrimeiroPrintCaos = getChaosPrintsStartIndex();
       const indiceCategoriaAtual = currentSlideIndex - indicePrimeiraCategoria;
-      const slideKey = `${currentSlideIndex}|${fotoCount}|${categories.length}|${Boolean(revealedSlides[categories[indiceCategoriaAtual]?.id])}|${presentationPreloadPending}`;
+      const slideKey = `${currentSlideIndex}|${fotoCount}|${extraCount}|${categories.length}|${presentationChaosPrints.length}|${Boolean(revealedSlides[categories[indiceCategoriaAtual]?.id])}|${presentationPreloadPending}`;
       if (!force && presentationRenderKey === slideKey) return;
       presentationRenderKey = slideKey;
 
@@ -2387,13 +2841,15 @@
       // bloqueada; ao concluir, a mesma capa vira o convite para iniciar a sequência.
       if (currentSlideIndex === 0) {
         stage.innerHTML = `
-          <div class="space-y-5 max-w-2xl animate-reveal">
+          <div class="space-y-5 max-w-none w-full animate-reveal">
             <div class="w-20 h-20 mx-auto rounded-full bg-gradient-to-br from-gold-200 via-gold-500 to-gold-800 flex items-center justify-center text-black shadow-2xl shadow-gold-500/30">
               <i data-lucide="sparkles" class="w-10 h-10"></i>
             </div>
-            <p class="text-xs uppercase tracking-[0.35em] text-gold-400 font-bold">Preparando a noite de gala</p>
-            <h2 class="font-display text-2xl sm:text-4xl font-bold gold-gradient-text">${presentationPreloadPending ? 'Organizando os envelopes...' : 'A noite de gala vai começar!'}</h2>
-            <p class="text-stone-300 text-sm">${presentationPreloadPending ? 'Carregando fotos, votos e categorias para uma apresentação contínua.' : 'Fotos, votos e categorias estão preparados. Primeiro, vamos relembrar os registros; depois, abriremos os envelopes.'}</p>
+            <p class="text-base uppercase tracking-[0.25em] text-gold-400 font-bold">Animem-se</p>
+            <h2 class="font-display font-bold tracking-wide text-center whitespace-nowrap" style="font-size: 2.2rem; line-height: 1.2; width: 100%; margin: 40px 0; font-family: 'Cinzel', 'Didot', 'Playfair Display', serif; background: linear-gradient(135deg, #FFE082 0%, #FFB300 50%, #C59B27 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; display: block; text-align: center; transform: scale(1.65); transform-origin: center;"> ${presentationPreloadPending ? 'Organizando os envelopes...' : 'A noite de Oscar vai começar!'}</h2>
+
+
+            <p class="text-stone-300 text-lg">${presentationPreloadPending ? 'Carregando fotos, votos e categorias para uma apresentação contínua.' : 'Mas primeiro, os participantes.'}</p>
             ${presentationPreloadPending ? '<div class="w-12 h-12 mx-auto border-4 border-gold-500/30 border-t-gold-400 rounded-full animate-spin"></div>' : '<button onclick="nextSlide()" class="px-8 py-4 rounded-2xl bg-gradient-to-r from-gold-400 to-gold-600 text-black font-display font-extrabold text-base tracking-wide hover:from-gold-300 hover:to-gold-500 transition shadow-xl shadow-gold-500/25 inline-flex items-center gap-2.5">Iniciar apresentação <i data-lucide="arrow-right" class="w-5 h-5"></i></button>'}
           </div>`;
         lucide.createIcons();
@@ -2430,17 +2886,29 @@
         return;
       }
 
-      // SLIDE DE ABERTURA: aparece somente depois de todos os pares de fotos.
+      // ETAPA FUTURA DE MÍDIA EXTRA — desativada por padrão.
+      // Para habilitar, altere ENABLE_EXTRA_PHOTOS_SLIDE para true e preencha
+      // EXTRA_PHOTOS. Cada item deve conter { src, title? }.
+      if (ENABLE_EXTRA_PHOTOS_SLIDE &&
+          currentSlideIndex > fotoCount &&
+          currentSlideIndex < indiceAbertura) {
+        const extraIndex = currentSlideIndex - (1 + fotoCount);
+        renderExtraPhotosSlide(stage, EXTRA_PHOTOS[extraIndex], extraIndex);
+        return;
+      }
+
+      // SLIDE DE ABERTURA: aparece somente depois de todos os pares de fotos
+      // e da eventual etapa extra de mídia.
       if (currentSlideIndex === indiceAbertura) {
         stage.innerHTML = `
           <div class="space-y-6 animate-reveal max-w-2xl">
             <div class="w-24 h-24 mx-auto rounded-full bg-gradient-to-br from-gold-200 via-gold-500 to-gold-800 flex items-center justify-center text-black shadow-2xl shadow-gold-500/30">
               <i data-lucide="trophy" class="w-12 h-12"></i>
             </div>
-            <p class="text-xs sm:text-sm uppercase tracking-[0.35em] text-gold-400 font-bold">A Academia Apresenta</p>
-            <h1 class="font-display text-4xl sm:text-6xl font-extrabold gold-gradient-text leading-tight">OSCAR DOS AMIGOS 2026</h1>
+            <p class="text-xs sm:text-sm uppercase tracking-[0.35em] text-gold-400 font-bold">Jojo reference</p>
+            <h1 class="font-display text-4xl sm:text-6xl font-extrabold gold-gradient-text leading-tight">OSCAR DA CASA DO MARCOS</h1>
             <p class="text-stone-300 text-base sm:text-lg leading-relaxed">
-              Com <strong class="text-gold-300">${totalVoters} cédula(s)</strong> apuradas e <strong class="text-gold-300">${categories.length} categorias</strong> em disputa, chegou a hora de abrir os envelopes!
+              Com <strong class="text-gold-300">${totalVoters} cédula(s)</strong> apuradas e <strong class="text-gold-300">${categories.length} categorias</strong> em disputa, chegou a hora dos resultados!
             </p>
             <div class="pt-4">
               <button onclick="nextSlide()" class="px-8 py-4 rounded-2xl bg-gradient-to-r from-gold-400 to-gold-600 text-black font-display font-extrabold text-base tracking-wide hover:from-gold-300 hover:to-gold-500 transition shadow-xl shadow-gold-500/25 inline-flex items-center gap-2.5">
@@ -2452,16 +2920,54 @@
         return;
       }
 
-      // SLIDE FINAL: ENCERRAMENTO.
-      if (currentSlideIndex === totalSlides - 1) {
+      // ENCERRAMENTO OFICIAL: permanece antes da cena pós-créditos.
+      if (currentSlideIndex === indiceEncerramento) {
         stage.innerHTML = `
           <div class="space-y-6 animate-reveal w-full max-w-3xl">
             <span class="text-xs uppercase tracking-[0.3em] text-gold-400 font-bold">Fim da Premiação</span>
-            <h2 class="font-display text-3xl sm:text-5xl font-extrabold gold-gradient-text">OSCAR DOS AMIGOS 2026</h2>
+            <h2 class="font-display text-3xl sm:text-5xl font-extrabold gold-gradient-text">OSCAR DA MARCOS'S HOUSE 2026</h2>
             <div class="pt-4">
               <p class="font-display text-lg text-gold-300">🥂 Parabéns a todos os indicados e vencedores de 2026!</p>
             </div>
           </div>`;
+        lucide.createIcons();
+        return;
+      }
+
+      // ABERTURA DA CENA PÓS-CRÉDITOS.
+      if (currentSlideIndex === indicePosCreditos) {
+        stage.innerHTML = `
+          <div class="space-y-8 animate-reveal w-full max-w-5xl">
+            <p class="chaos-print-label uppercase text-gold-300 font-extrabold">Uma última coisa...</p>
+            <div class="w-24 h-24 mx-auto rounded-full bg-gradient-to-br from-gold-200 via-gold-500 to-gold-800 flex items-center justify-center text-black shadow-2xl shadow-gold-500/30">
+              <i data-lucide="message-square-warning" class="w-12 h-12"></i>
+            </div>
+            <h2 class="chaos-print-title font-display font-extrabold gold-gradient-text">PRINTS DO CAOS</h2>
+            <p class="text-stone-200 text-xl sm:text-2xl leading-relaxed">
+              A premiação acabou. O arquivo de evidências, não.
+            </p>
+            <p class="text-stone-400 text-lg sm:text-xl">
+              ${presentationChaosPrints.length ? `${presentationChaosPrints.length} registro(s) aguardam exibição.` : 'Nenhum print foi enviado para esta edição.'}
+            </p>
+          </div>`;
+        lucide.createIcons();
+        return;
+      }
+
+      // CENA PÓS-CRÉDITOS: exatamente um print por slide.
+      if (currentSlideIndex >= indicePrimeiroPrintCaos &&
+          currentSlideIndex < totalSlides) {
+        const printIndex = currentSlideIndex - indicePrimeiroPrintCaos;
+        const item = presentationChaosPrints[printIndex];
+        if (!item) {
+          stage.innerHTML = '<p class="text-stone-300 text-xl">Este print não está disponível.</p>';
+        } else {
+          stage.innerHTML = `
+            <div class="chaos-print-slide animate-reveal w-full flex flex-col items-center justify-center gap-5">
+              <p class="chaos-print-label uppercase text-gold-300 font-extrabold">Print do Caos · ${printIndex + 1} / ${presentationChaosPrints.length}</p>
+              <img src="${item.imagem}" alt="Print anônimo ${printIndex + 1}" />
+            </div>`;
+        }
         lucide.createIcons();
         return;
       }
@@ -2564,6 +3070,72 @@
       lucide.createIcons();
     }
 
+    // Renderizador isolado da futura etapa de mídia extra.
+    // Aceita { src: 'URL ou data URL', title: 'legenda opcional' }.
+    function renderExtraPhotosSlide(stage, item, index) {
+      if (!item || !item.src) {
+        stage.innerHTML = '<p class="text-stone-300 text-xl">Mídia extra ainda não configurada.</p>';
+        return;
+      }
+      const titulo = item.title ? String(item.title) : `Mídia extra ${index + 1}`;
+      stage.innerHTML = `
+        <div class="w-full flex flex-col items-center justify-center gap-5 animate-reveal">
+          <p class="chaos-print-label uppercase text-gold-300 font-extrabold">${titulo}</p>
+          <img src="${item.src}" alt="${titulo}" class="mx-auto max-h-[80vh] max-w-[92vw] object-contain rounded-2xl border border-gold-500/30 shadow-2xl" />
+        </div>`;
+      lucide.createIcons();
+    }
+
+    // Tela cheia nativa com fallback de apresentação limpa dentro da página.
+    async function toggleSlidesFullscreen() {
+      const slides = document.getElementById('view-slides');
+      if (!slides) return;
+
+      if (document.fullscreenElement) {
+        try { await document.exitFullscreen(); } catch (erro) {
+          slides.classList.add('slides-clean-mode');
+          slidesFullscreenFallback = true;
+        }
+        return;
+      }
+
+      if (slidesFullscreenFallback) {
+        slidesFullscreenFallback = false;
+        slides.classList.remove('slides-clean-mode');
+        return;
+      }
+
+      try {
+        if (!slides.requestFullscreen) throw new Error('Tela cheia não suportada neste navegador.');
+        await slides.requestFullscreen();
+      } catch (erro) {
+        slidesFullscreenFallback = true;
+        slides.classList.add('slides-clean-mode');
+        showToast('Tela cheia nativa indisponível. Ativei o modo de apresentação limpa.', 'info');
+      }
+    }
+
+    function atualizarEstadoTelaCheiaSlides() {
+      const slides = document.getElementById('view-slides');
+      if (!slides) return;
+      if (document.fullscreenElement === slides) {
+        slides.classList.add('slides-clean-mode');
+        slidesFullscreenFallback = false;
+      } else if (!slidesFullscreenFallback) {
+        slides.classList.remove('slides-clean-mode');
+      }
+
+      const botao = document.getElementById('btn-fullscreen-slides');
+      if (botao) {
+        const estaCheia = document.fullscreenElement === slides || slidesFullscreenFallback;
+        botao.innerHTML = estaCheia
+          ? '<i data-lucide="minimize" class="w-4 h-4"></i>'
+          : '<i data-lucide="maximize" class="w-4 h-4"></i>';
+        botao.title = estaCheia ? 'Sair do modo tela cheia' : 'Ativar tela cheia';
+      }
+      lucide.createIcons();
+    }
+
     function revealWinner(catId) {
       revealedSlides[catId] = true;
       presentationRenderKey = null;
@@ -2583,6 +3155,8 @@
     // 8. UTILITÁRIOS (TOAST, MODAL, CLIPBOARD)
     // =========================================================================
     function showToast(message, type = 'info') {
+      // Na tela final de agradecimento nenhuma notificação pode aparecer.
+      if (telaFinalAtiva) return;
       const container = document.getElementById('toast-container');
       const toast = document.createElement('div');
 
