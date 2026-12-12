@@ -953,6 +953,17 @@
     // Estado isolado do pré-carregamento da apresentação.
     let presentationPreloadPending = false;
     let presentationPreloadErrors = [];
+    let presentationStudioImagesDone = true;
+    let presentationStudioImageBatches = [];
+    let presentationStudioImageBatchPending = false;
+    let presentationStudioImageBatchTimeout = null;
+    let presentationStudioLastRequestedBatch = null;
+    let presentationStudioImageQueue = [];
+    let presentationStudioCurrentTransfer = null;
+    let presentationStudioTransferSequence = 0;
+    let presentationStudioChunkRequestSequence = 0;
+    const PRESENTATION_IMAGE_CHUNK_BYTES = 768 * 1024;
+    let presentationStudioImageFallbackCount = 0;
     let presentationRenderKey = null;
     let presentationLoadToken = 0;
     let studioSimulationActive = false;
@@ -1471,6 +1482,14 @@
       }
       if (resposta.retrospectivaImagem === true) {
         studioHandleDriveImageResponse(resposta);
+        return;
+      }
+      if (resposta.retrospectivaImagensLote === true) {
+        studioHandlePresentationDriveBatchResponse(resposta);
+        return;
+      }
+      if (resposta.retrospectivaImagemParte === true) {
+        studioHandlePresentationDriveChunkResponse(resposta);
         return;
       }
 
@@ -2905,6 +2924,203 @@
       return getChaosPrintsStartIndex() + presentationChaosPrints.length;
     }
 
+
+    // Pré-carrega as imagens privadas do Estúdio em partes pequenas.
+    // Os bytes originais são reconstruídos na memória do navegador, sem compressão.
+    function studioPreparePresentationImageBatches(token) {
+      if (!estaAdminAutenticado()) {
+        presentationStudioImagesDone = true;
+        verificarPreloadMidiasApresentacao();
+        return;
+      }
+
+      const unicas = new Map();
+      (Array.isArray(studioSlides) ? studioSlides : []).forEach(slide => {
+        const albumId = String(slide && slide.driveAlbumId || '').trim();
+        (slide && Array.isArray(slide.elements) ? slide.elements : []).forEach(element => {
+          if (!element || element.type !== 'image') return;
+          const fileId = String(element.driveFileId || '').trim();
+          if (!albumId || !fileId || studioDriveImageCache.has(fileId)) return;
+          const key = `${albumId}|${fileId}`;
+          if (!unicas.has(key)) unicas.set(key, { albumId, fileId });
+        });
+      });
+
+      presentationStudioImageQueue = [...unicas.values()];
+      presentationStudioCurrentTransfer = null;
+      presentationStudioImageBatches = [];
+      presentationStudioImageBatchPending = false;
+      presentationStudioLastRequestedBatch = null;
+
+      if (!presentationStudioImageQueue.length) {
+        presentationStudioImagesDone = true;
+        verificarPreloadMidiasApresentacao();
+        return;
+      }
+
+      presentationStudioImagesDone = false;
+      console.info(`Pré-carregamento do Estúdio: ${presentationStudioImageQueue.length} imagem(ns), transferência por partes.`);
+      studioProcessNextPresentationImage(token);
+    }
+
+    function studioProcessNextPresentationImage(token) {
+      if (token !== presentationLoadToken || !presentationPreloadPending) return;
+      if (presentationStudioImageBatchPending) return;
+
+      if (!presentationStudioCurrentTransfer) {
+        const item = presentationStudioImageQueue.shift();
+        if (!item) {
+          presentationStudioImagesDone = true;
+          if (presentationStudioImageBatchTimeout) {
+            clearTimeout(presentationStudioImageBatchTimeout);
+            presentationStudioImageBatchTimeout = null;
+          }
+          verificarPreloadMidiasApresentacao();
+          return;
+        }
+
+        presentationStudioCurrentTransfer = {
+          albumId: item.albumId,
+          fileId: item.fileId,
+          transferId: `studio-${token}-${++presentationStudioTransferSequence}`,
+          offset: 0,
+          totalBytes: null,
+          mimeType: null,
+          base64Parts: [],
+          retries: 0,
+          requestId: null
+        };
+      }
+
+      const transfer = presentationStudioCurrentTransfer;
+      presentationStudioImageBatchPending = true;
+      transfer.requestId = `chunk-${++presentationStudioChunkRequestSequence}`;
+
+      try {
+        enviarPayloadAppsScript({
+          acao: 'consultarImagemRetrospectivaParte',
+          albumId: transfer.albumId,
+          fileId: transfer.fileId,
+          transferId: transfer.transferId,
+          requestId: transfer.requestId,
+          offset: transfer.offset,
+          tamanhoParte: PRESENTATION_IMAGE_CHUNK_BYTES,
+          adminKey: adminKey
+        });
+      } catch (erro) {
+        presentationStudioImageBatchPending = false;
+        studioRetryOrFailPresentationChunk(token, erro.message || 'Falha ao solicitar parte da imagem.');
+        return;
+      }
+
+      if (presentationStudioImageBatchTimeout) clearTimeout(presentationStudioImageBatchTimeout);
+      presentationStudioImageBatchTimeout = setTimeout(() => {
+        if (!presentationStudioImageBatchPending || token !== presentationLoadToken) return;
+        presentationStudioImageBatchPending = false;
+        studioRetryOrFailPresentationChunk(token, 'Uma parte da imagem demorou demais para chegar.');
+      }, 60000);
+    }
+
+    function studioRetryOrFailPresentationChunk(token, mensagem) {
+      const transfer = presentationStudioCurrentTransfer;
+      if (!transfer) {
+        studioProcessNextPresentationImage(token);
+        return;
+      }
+
+      transfer.retries = (transfer.retries || 0) + 1;
+      if (transfer.retries <= 2) {
+        console.warn(`Tentativa ${transfer.retries} para ${transfer.fileId}: ${mensagem}`);
+        studioProcessNextPresentationImage(token);
+        return;
+      }
+
+      presentationPreloadErrors.push(`Imagem ${transfer.fileId}: ${mensagem}`);
+      presentationStudioCurrentTransfer = null;
+      presentationStudioImageBatchPending = false;
+      if (presentationStudioImageBatchTimeout) {
+        clearTimeout(presentationStudioImageBatchTimeout);
+        presentationStudioImageBatchTimeout = null;
+      }
+      presentationPreloadPending = false;
+      exitSlides();
+      showToast(`A apresentação não foi iniciada: uma foto do Estúdio não carregou (${transfer.fileId}). Tente novamente.`, 'error');
+    }
+
+    function studioHandlePresentationDriveChunkResponse(resposta) {
+      const transfer = presentationStudioCurrentTransfer;
+
+      // Uma resposta antiga não pode cancelar o temporizador nem a solicitação atual.
+      if (!transfer || String(resposta.transferId || '') !== transfer.transferId ||
+          String(resposta.requestId || '') !== String(transfer.requestId || '') ||
+          String(resposta.fileId || '') !== transfer.fileId ||
+          Number(resposta.offset) !== transfer.offset) {
+        console.warn('Parte de imagem atrasada ou fora de sequência ignorada.', resposta);
+        return;
+      }
+
+      presentationStudioImageBatchPending = false;
+      if (presentationStudioImageBatchTimeout) {
+        clearTimeout(presentationStudioImageBatchTimeout);
+        presentationStudioImageBatchTimeout = null;
+      }
+
+      if (!resposta.sucesso || typeof resposta.parteBase64 !== 'string') {
+        studioRetryOrFailPresentationChunk(presentationLoadToken,
+          resposta.mensagem || 'O servidor não entregou a parte solicitada.');
+        return;
+      }
+
+      if (transfer.totalBytes === null) {
+        transfer.totalBytes = Number(resposta.totalBytes);
+        transfer.mimeType = String(resposta.mimeType || 'image/jpeg');
+        transfer.nome = String(resposta.nome || transfer.fileId);
+      }
+
+      if (!Number.isFinite(transfer.totalBytes) || transfer.totalBytes < 0 ||
+          Number(resposta.totalBytes) !== transfer.totalBytes ||
+          Number(resposta.bytesParte) <= 0 && !resposta.concluida) {
+        studioRetryOrFailPresentationChunk(presentationLoadToken, 'Metadados inconsistentes na transferência.');
+        return;
+      }
+
+      transfer.base64Parts.push(resposta.parteBase64);
+      transfer.offset += Number(resposta.bytesParte);
+      transfer.retries = 0;
+
+      if (transfer.offset < transfer.totalBytes && resposta.concluida !== true) {
+        studioProcessNextPresentationImage(presentationLoadToken);
+        return;
+      }
+
+      if (transfer.offset !== transfer.totalBytes) {
+        studioRetryOrFailPresentationChunk(presentationLoadToken, 'A imagem chegou incompleta.');
+        return;
+      }
+
+      const dataUrl = `data:${transfer.mimeType};base64,${transfer.base64Parts.join('')}`;
+      studioDriveImageCache.set(transfer.fileId, dataUrl);
+      presentationStudioCurrentTransfer = null;
+      studioProcessNextPresentationImage(presentationLoadToken);
+    }
+
+    // Compatibilidade com mensagens antigas do endpoint em lote.
+    function studioHandlePresentationDriveBatchResponse(resposta) {
+      if (resposta && resposta.sucesso && Array.isArray(resposta.imagens)) {
+        resposta.imagens.forEach(item => {
+          if (item && item.sucesso && typeof item.imagem === 'string' && item.imagem.startsWith('data:image/')) {
+            studioDriveImageCache.set(String(item.fileId), item.imagem);
+          } else if (item && item.fileId) {
+            presentationPreloadErrors.push(item.mensagem || `Não foi possível carregar a imagem ${item.fileId}.`);
+          }
+        });
+      } else {
+        presentationPreloadErrors.push(resposta.mensagem || 'Falha no carregamento legado de imagens.');
+      }
+      presentationStudioImageBatchPending = false;
+      studioProcessNextPresentationImage(presentationLoadToken);
+    }
+
     function openSlides() {
       if (!estaAdminAutenticado()) {
         showToast('A apresentação é exclusiva do administrador.', 'error');
@@ -2922,6 +3138,13 @@
       presentationChaosPrints = [];
       presentationPhotosPreloadDone = false;
       presentationChaosPreloadDone = false;
+      presentationStudioImagesDone = false;
+      presentationStudioImageBatches = [];
+      presentationStudioImageBatchPending = false;
+      presentationStudioImageFallbackCount = 0;
+      presentationStudioLastRequestedBatch = null;
+      presentationStudioImageQueue = [];
+      presentationStudioCurrentTransfer = null;
       const token = ++presentationLoadToken;
 
       const slidesView = document.getElementById('view-slides');
@@ -2952,6 +3175,7 @@
       consultarCategoriasParaApresentacao(token);
       consultarFotosLoteServidor();
       consultarPrintsCaosLoteServidor();
+      studioPreparePresentationImageBatches(token);
       iniciarTimeoutPreloadApresentacao(token);
     }
 
@@ -2961,10 +3185,20 @@
         presentationPreloadPending = false;
         presentationPhotosPreloadDone = true;
         presentationChaosPreloadDone = true;
-        presentationPreloadErrors.push('O pré-carregamento excedeu o tempo limite.');
-        renderCurrentSlide(true);
-        showToast('A apresentação foi iniciada com dados parcialmente carregados. Confira a conexão.', 'error');
-      }, 60000);
+        presentationStudioImagesDone = true;
+        presentationStudioImageBatches = [];
+        presentationStudioImageBatchPending = false;
+        presentationStudioLastRequestedBatch = null;
+        presentationStudioImageQueue = [];
+        presentationStudioCurrentTransfer = null;
+        if (presentationStudioImageBatchTimeout) {
+          clearTimeout(presentationStudioImageBatchTimeout);
+          presentationStudioImageBatchTimeout = null;
+        }
+        presentationPreloadErrors.push('O pré-carregamento excedeu o limite de 10 minutos.');
+        exitSlides();
+        showToast('A apresentação não foi iniciada porque o carregamento das fotos demorou demais. Tente novamente.', 'error');
+      }, 600000);
     }
 
     function consultarResultadosParaApresentacao(token) {
@@ -3045,7 +3279,8 @@
     }
 
     function verificarPreloadMidiasApresentacao() {
-      if (presentationPhotosPreloadDone && presentationChaosPreloadDone) {
+      if (presentationPhotosPreloadDone && presentationChaosPreloadDone &&
+          presentationStudioImagesDone) {
         finalizarPreloadApresentacao();
       }
     }
@@ -3067,7 +3302,8 @@
 
     function finalizarPreloadApresentacao() {
       if (!presentationPreloadPending) return;
-      if (!presentationPhotosPreloadDone || !presentationChaosPreloadDone) return;
+      if (!presentationPhotosPreloadDone || !presentationChaosPreloadDone ||
+          !presentationStudioImagesDone) return;
       presentationPreloadPending = false;
       if (timeoutConsultaFotos) { clearTimeout(timeoutConsultaFotos); timeoutConsultaFotos = null; }
       renderCurrentSlide(true);
@@ -3085,6 +3321,14 @@
       const slidesContainer = document.getElementById('view-slides');
       if (slidesContainer) slidesContainer.classList.remove('slides-clean-mode');
       presentationPreloadPending = false;
+      presentationStudioImageBatches = [];
+      presentationStudioImageBatchPending = false;
+      presentationStudioLastRequestedBatch = null;
+      presentationStudioImagesDone = true;
+      if (presentationStudioImageBatchTimeout) {
+        clearTimeout(presentationStudioImageBatchTimeout);
+        presentationStudioImageBatchTimeout = null;
+      }
       studioSimulationActive = false;
       studioSimulationSlides = [];
       studioSimulationRevealed = {};
