@@ -202,6 +202,10 @@
           <i data-lucide="presentation" class="w-4 h-4"></i>
           <span>Slides 🏆</span>
         </button>
+        <button onclick="switchTab('studio')" id="tab-studio" class="admin-only hidden tab-btn flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium text-stone-300 hover:text-white transition">
+          <i data-lucide="layout-template" class="w-4 h-4"></i>
+          <span>Estúdio</span>
+        </button>
       </nav>
     </div>
   </header>
@@ -594,6 +598,182 @@
 
     </section>
 
+
+    <!-- ========================================== -->
+    <!-- ESTÚDIO VISUAL DE SLIDES (ADMINISTRADOR)    -->
+    <!-- ========================================== -->
+    <section id="view-studio" class="hidden space-y-3">
+      <style>
+        #view-studio { color:#eee8dc; font-family:"Plus Jakarta Sans",sans-serif; }
+        #view-studio .studio-panel { background:#171416; border:1px solid #393035; }
+        #view-studio .studio-btn { padding:8px 11px; border:1px solid #51433a; border-radius:7px; background:#211c1d; color:#eee8dc; font-size:11px; font-weight:700; transition:.15s; }
+        #view-studio .studio-btn:hover { border-color:#D4AF37; background:#30251b; }
+        #view-studio .studio-btn.gold { color:#17110a; background:#D4AF37; border-color:#D4AF37; }
+        #view-studio .studio-btn.danger { color:#fca5a5; }
+        #view-studio .studio-input { width:100%; min-width:0; margin-top:4px; padding:7px 9px; color:#f5eee2; background:#211c1e; border:1px solid #51464a; border-radius:6px; font-size:11px; }
+        #view-studio .studio-label { display:block; color:#c8bdb5; font-size:10px; font-weight:700; }
+        #view-studio .studio-workspace { display:grid; grid-template-columns:160px minmax(0,1fr) 230px; min-height:660px; overflow:hidden; border:1px solid #393035; border-radius:10px; background:#171416; }
+        #view-studio .studio-filmstrip { padding:12px; overflow-y:auto; border-right:1px solid #393035; background:#120f10; }
+        #view-studio .studio-thumb { position:relative; display:block; width:100%; aspect-ratio:16/9; overflow:hidden; border:2px solid #393035; border-radius:6px; background:#0B090A; }
+        #view-studio .studio-thumb.active { border-color:#D4AF37; box-shadow:0 0 0 1px #D4AF37; }
+        #view-studio .studio-thumb .studio-mini-canvas { position:absolute; inset:0; overflow:hidden; pointer-events:none; background:radial-gradient(ellipse at 50% 115%,rgba(212,175,55,.16),transparent 58%),radial-gradient(ellipse at 50% -20%,rgba(105,30,48,.24),transparent 55%),linear-gradient(135deg,#171014 0%,#0B090A 48%,#171014 100%); }
+        #view-studio .studio-thumb .studio-mini-object { position:absolute; overflow:hidden; }
+        #view-studio .studio-thumb .studio-mini-object img { width:100%; height:100%; object-fit:cover; }
+        #view-studio .studio-thumb-name { margin:5px 0 12px; color:#c8bdb5; font-size:10px; text-align:left; }
+        #view-studio .studio-workarea { display:flex; min-width:0; flex-direction:column; }
+        #view-studio .studio-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:9px; border-bottom:1px solid #393035; background:#211c1e; }
+        #view-studio .studio-canvas-surround { display:flex; flex:1; min-height:420px; align-items:center; justify-content:center; padding:22px; overflow:auto; background-color:#292326; background-image:linear-gradient(45deg,#332d30 25%,transparent 25%),linear-gradient(-45deg,#332d30 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#332d30 75%),linear-gradient(-45deg,transparent 75%,#332d30 75%); background-size:20px 20px; background-position:0 0,0 10px,10px -10px,-10px 0; }
+        #view-studio #studio-editor-stage { position:relative; width:min(100%,1000px); aspect-ratio:16/9; flex:0 0 auto; overflow:hidden; background:#fff; box-shadow:0 15px 45px #0009; isolation:isolate; }
+        #view-studio .studio-object { position:absolute; box-sizing:border-box; cursor:move; touch-action:none; user-select:none; }
+        #view-studio .studio-object.selected { outline:2px solid #D4AF37; outline-offset:1px; }
+        #view-studio .studio-object img { display:block; width:100%; height:100%; pointer-events:none; }
+        #view-studio .studio-object-text { min-height:20px; padding:3px 5px; white-space:pre-wrap; overflow-wrap:anywhere; }
+        #view-studio .studio-object-text[contenteditable="true"] { cursor:text; user-select:text; outline:2px solid #D4AF37; outline-offset:2px; }
+        #view-studio .studio-handle { position:absolute; z-index:1000; width:10px; height:10px; border:1px solid #8a6411; border-radius:2px; background:#fff; }
+        #view-studio .studio-handle.nw { top:-6px; left:-6px; cursor:nwse-resize; }
+        #view-studio .studio-handle.ne { top:-6px; right:-6px; cursor:nesw-resize; }
+        #view-studio .studio-handle.sw { bottom:-6px; left:-6px; cursor:nesw-resize; }
+        #view-studio .studio-handle.se { bottom:-6px; right:-6px; cursor:nwse-resize; }
+        #view-studio .studio-guide { position:absolute; z-index:900; pointer-events:none; display:none; background:#e2b93e; box-shadow:0 0 4px #e2b93e; }
+        #view-studio .studio-guide.vertical { top:0; bottom:0; width:1px; }
+        #view-studio .studio-guide.horizontal { left:0; right:0; height:1px; }
+        #view-studio .studio-inspector { padding:13px; overflow-y:auto; border-left:1px solid #393035; background:#120f10; }
+        #view-studio .studio-inspector-section { margin-top:14px; padding-top:12px; border-top:1px solid #393035; }
+        #view-studio .studio-property-title { margin-bottom:9px; color:#D4AF37; font-size:10px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; }
+        #view-studio .studio-status { color:#D4AF37; font-size:10px; }
+        #view-studio .studio-bottom { display:flex; justify-content:space-between; gap:8px; padding:9px 12px; color:#a69a91; background:#211c1e; font-size:10px; }
+        @media(max-width:1050px) {
+          #view-studio .studio-workspace { grid-template-columns:125px minmax(0,1fr); }
+          #view-studio .studio-inspector { grid-column:1/-1; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; border-top:1px solid #393035; border-left:0; }
+        }
+        @media(max-width:650px) {
+          #view-studio .studio-workspace { grid-template-columns:82px minmax(0,1fr); }
+          #view-studio .studio-canvas-surround { min-height:230px; padding:8px; }
+          #view-studio .studio-inspector { display:block; }
+          #view-studio .studio-bottom span:last-child { display:none; }
+        }
+      </style>
+
+      <div class="studio-panel flex flex-wrap items-center justify-between gap-3 rounded-xl p-3">
+        <div>
+          <p class="text-[9px] uppercase tracking-[.25em] text-stone-500">Área administrativa</p>
+          <h2 class="font-display text-xl font-bold gold-gradient-text">Estúdio de Slides</h2>
+          <p class="text-[10px] text-stone-400">Editor visual · Proporção 16:9 · Salvamento automático</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="studio-save-status" class="studio-status">Aguardando conexão segura com a nuvem</span>
+          <button type="button" class="studio-btn gold" onclick="studioSalvarNuvemAgora()">Salvar agora</button>
+        </div>
+      </div>
+
+      <div class="studio-panel rounded-xl p-2">
+        <div class="studio-toolbar">
+          <div class="flex flex-wrap items-center gap-1">
+            <select id="studio-drive-album" class="studio-input !mt-0 !w-auto min-w-[190px]">
+              <option value="">Selecione um álbum do Drive</option>
+            </select>
+            <button type="button" class="studio-btn" onclick="studioLoadDriveAlbums()">Atualizar álbuns</button>
+            <button type="button" class="studio-btn gold" onclick="studioStartSimulation()">▶ Simular apresentação</button>
+            <button type="button" class="studio-btn gold" onclick="studioLoadDriveAlbum()">＋ Abrir álbum / novo slide</button>
+            <button type="button" class="studio-btn" onclick="studioAddDrivePhotoSlot()">＋ Espaço numerado</button>
+            <button type="button" class="studio-btn" onclick="studioAddText()">＋ Texto</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-1 border-l border-white/10 pl-2">
+            <select id="studio-font" class="studio-input !mt-0 !w-auto" onchange="studioFormatSelected('font',this.value)">
+              <option value="Cinzel">Cinzel</option>
+              <option value="Plus Jakarta Sans">Plus Jakarta Sans</option>
+              <option value="Georgia">Georgia</option>
+            </select>
+            <input id="studio-font-size" type="number" min="8" max="160" value="30" class="studio-input !mt-0 !w-16" title="Tamanho da fonte" onchange="studioFormatSelected('size',this.value)">
+            <input id="studio-font-color" type="color" value="#D4AF37" class="h-8 w-9 rounded bg-transparent" title="Cor do texto" onchange="studioFormatSelected('color',this.value)">
+            <select id="studio-font-align" class="studio-input !mt-0 !w-auto" onchange="studioFormatSelected('align',this.value)">
+              <option value="left">Esquerda</option>
+              <option value="center">Centro</option>
+              <option value="right">Direita</option>
+            </select>
+            <button type="button" class="studio-btn" onclick="studioLayerSelected(1)">Frente</button>
+            <button type="button" class="studio-btn" onclick="studioLayerSelected(-1)">Trás</button>
+          </div>
+        </div>
+        <div class="px-3 py-2 border-b border-white/10 bg-[#171416] text-[10px] text-stone-400">
+          Fotos vinculadas ao Google Drive pelo número do arquivo (1.jpg, 2.jpg...). Você escolhe livremente a posição e o tamanho de cada espaço no slide. Até 7 fotos por slide. Para exibir a apresentação aos convidados, os arquivos precisam permitir visualização por link.
+        </div>
+
+        <div class="studio-workspace">
+          <aside class="studio-filmstrip">
+            <div class="mb-3 flex items-center justify-between">
+              <span class="text-[10px] font-bold uppercase tracking-widest text-stone-400">Slides</span>
+              <button type="button" onclick="studioAddSlide()" class="text-xl text-amber-300">＋</button>
+            </div>
+            <div id="studio-thumbnails" class="space-y-1"></div>
+          </aside>
+
+          <section class="studio-workarea">
+            <div class="studio-toolbar">
+              <label class="studio-label flex items-center gap-2">Slide
+                <input id="studio-slide-name" class="studio-input !mt-0" maxlength="100" placeholder="Nome do slide" oninput="studioRenameSlide(this.value)">
+              </label>
+              <span class="ml-auto text-[10px] text-stone-500">Dê dois cliques no texto para editar · na foto para ajustar o conteúdo</span>
+            </div>
+            <div class="studio-canvas-surround">
+              <div id="studio-editor-stage"></div>
+            </div>
+            <div class="studio-bottom">
+              <span id="studio-current-slide-label">Slide 1</span>
+              <span>Arraste para mover · Use as alças para redimensionar</span>
+            </div>
+          </section>
+
+          <aside class="studio-inspector">
+            <div>
+              <div class="studio-property-title">Elemento selecionado</div>
+              <p id="studio-selection-label" class="text-xs text-stone-400">Nenhum elemento selecionado</p>
+            </div>
+            <div class="studio-inspector-section">
+              <div class="studio-property-title">Posição e tamanho</div>
+              <div class="grid grid-cols-2 gap-2">
+                <label class="studio-label">X (%)<input id="studio-prop-x" type="number" class="studio-input" onchange="studioSetSelected('x',this.value)"></label>
+                <label class="studio-label">Y (%)<input id="studio-prop-y" type="number" class="studio-input" onchange="studioSetSelected('y',this.value)"></label>
+                <label class="studio-label">Largura (%)<input id="studio-prop-w" type="number" class="studio-input" onchange="studioSetSelected('w',this.value)"></label>
+                <label class="studio-label">Altura (%)<input id="studio-prop-h" type="number" class="studio-input" onchange="studioSetSelected('h',this.value)"></label>
+              </div>
+            </div>
+            <div class="studio-inspector-section">
+              <div class="studio-property-title">Foto do Google Drive</div>
+              <label class="studio-label">Número do arquivo
+                <input id="studio-drive-number" type="number" min="1" step="1" class="studio-input" placeholder="Ex.: 1" onchange="studioChangeDriveNumber(this.value)">
+              </label>
+              <label class="studio-label mt-2">Enquadramento
+                <select id="studio-image-fit" class="studio-input" onchange="studioSetSelected('fit',this.value)">
+                  <option value="cover">Preencher</option>
+                  <option value="contain">Conter</option>
+                </select>
+              </label>
+              <p class="mt-2 text-[9px] leading-relaxed text-stone-500">O número busca o arquivo correspondente na pasta do álbum selecionado. A posição visual é independente do número.</p>
+              <button type="button" class="studio-btn danger mt-3 w-full" onclick="studioDeleteSelected()">Excluir elemento</button>
+            </div>
+            <div class="studio-inspector-section">
+              <div class="studio-property-title">Organização dos slides</div>
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" class="studio-btn" onclick="studioMoveSlide(-1)">↑ Mover</button>
+                <button type="button" class="studio-btn" onclick="studioMoveSlide(1)">↓ Mover</button>
+                <button type="button" class="studio-btn" onclick="studioDuplicateSlide()">Duplicar</button>
+                <button type="button" class="studio-btn danger" onclick="studioDeleteSlide()">Excluir slide</button>
+              </div>
+            </div>
+            <div class="studio-inspector-section">
+              <div class="studio-property-title">Apresentação</div>
+              <p id="studio-feature-status" class="text-xs text-emerald-300">Melhores Momentos desativado</p>
+              <p class="mt-2 text-[10px] leading-relaxed text-stone-500">
+                Os slides criados aqui entram automaticamente na apresentação oficial.
+                O Estúdio não lê votos, apuração ou fotos enviadas por participantes.
+              </p>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
   </main>
 
   <!-- ========================================== -->
@@ -661,8 +841,8 @@
     // =========================================================================
     // Etapa futura de mídia extra entre Antes/Depois e a abertura.
     // Para ativar no futuro, altere a flag e preencha EXTRA_PHOTOS com URLs ou data URLs.
-    const ENABLE_EXTRA_PHOTOS_SLIDE = false;
-    const EXTRA_PHOTOS = [];
+    let ENABLE_EXTRA_PHOTOS_SLIDE = false;
+    let EXTRA_PHOTOS = [];
 
     // Lista oficial carregada dinamicamente da aba "Participantes" do Google Sheets
     let MEMBERS = [];
@@ -774,6 +954,12 @@
     let presentationPreloadErrors = [];
     let presentationRenderKey = null;
     let presentationLoadToken = 0;
+    let studioSimulationActive = false;
+    let studioSimulationSlides = [];
+    let studioSimulationRevealed = {};
+    let studioSimulationPhotoPairs = 0;
+    let studioSimulationCountPending = false;
+    let studioSimulationCountTimeout = null;
     let presentationPhotosPreloadDone = false;
     let presentationChaosPreloadDone = false;
     let presentationChaosPrints = [];
@@ -880,14 +1066,14 @@
       }
       document.body.style.overflow = '';
 
-      ['edit', 'results'].forEach(nome => {
+      ['edit', 'results', 'studio'].forEach(nome => {
         const view = document.getElementById(`view-${nome}`);
         if (view) view.classList.add('hidden');
       });
       const vote = document.getElementById('view-vote');
       if (vote) vote.classList.remove('hidden');
 
-      ['tab-edit', 'tab-results'].forEach(id => {
+      ['tab-edit', 'tab-results', 'tab-studio'].forEach(id => {
         const tab = document.getElementById(id);
         if (tab) {
           tab.classList.remove('bg-gold-500', 'text-black', 'font-semibold', 'shadow');
@@ -973,7 +1159,7 @@
     // 3. NAVEGAÇÃO ENTRE ABAS
     // =========================================================================
     function switchTab(tabName) {
-      const abaRestrita = ['edit', 'results', 'slides'].includes(tabName);
+      const abaRestrita = ['edit', 'results', 'slides', 'studio'].includes(tabName);
       if (abaRestrita && !estaAdminAutenticado()) {
         showToast('Entre no modo administrador para acessar esta área.', 'error');
         adminAccessAction();
@@ -984,8 +1170,26 @@
         openSlides();
         return;
       }
+      if (tabName === 'studio') {
+        ['vote', 'edit', 'results', 'studio'].forEach(t => {
+          const view = document.getElementById(`view-${t}`);
+          const btn = document.getElementById(`tab-${t}`);
+          if (view) view.classList.toggle('hidden', t !== 'studio');
+          if (btn) {
+            btn.classList.toggle('bg-gold-500', t === 'studio');
+            btn.classList.toggle('text-black', t === 'studio');
+            btn.classList.toggle('font-semibold', t === 'studio');
+            btn.classList.toggle('shadow', t === 'studio');
+            btn.classList.toggle('text-stone-300', t !== 'studio');
+            btn.classList.toggle('font-medium', t !== 'studio');
+          }
+        });
+        studioRender();
+        lucide.createIcons();
+        return;
+      }
 
-      ['vote', 'edit', 'results'].forEach(t => {
+      ['vote', 'edit', 'results', 'studio'].forEach(t => {
         const view = document.getElementById(`view-${t}`);
         const btn = document.getElementById(`tab-${t}`);
         if (t === tabName) {
@@ -1184,6 +1388,66 @@
         return;
       }
 
+      // Respostas de sincronização do Estúdio Visual na nuvem.
+      if (resposta.estudioNuvem === true) {
+        studioCloudLoadPending = false;
+        if (!resposta.sucesso) {
+          studioCloudReady = false;
+          const status = document.getElementById('studio-save-status');
+          if (status) status.textContent = 'Falha ao recuperar a cópia na nuvem';
+          showToast(resposta.mensagem || 'Não foi possível recuperar o Estúdio salvo.', 'error');
+          return;
+        }
+        if (resposta.existe && resposta.rascunho && Array.isArray(resposta.rascunho.slides)) {
+          studioSlides = resposta.rascunho.slides.filter(slide => slide && slide.id && Array.isArray(slide.elements))
+            .map(slide => ({ background:'#0B090A', ...slide }));
+          if (!studioSlides.length) studioSlides = [studioCreateSlide('blank')];
+          studioSelectedId = studioSlides[0].id;
+          studioSyncPresentation();
+          studioRender();
+          studioCloudReady = true;
+          studioQueueAllSavedDriveImages();
+          const status = document.getElementById('studio-save-status');
+          if (status) status.textContent = 'Estúdio recuperado da nuvem';
+          showToast('Suas edições foram recuperadas do Google Drive.', 'success');
+        } else {
+          // Primeira gravação: envia o backup recuperado que já está incorporado ao HTML.
+          studioCloudReady = true;
+          studioQueueAllSavedDriveImages();
+          studioCloudSavePending = true;
+          studioSalvarNuvemAgora();
+        }
+        return;
+      }
+      if (resposta.estudioNuvemSalvo === true) {
+        studioCloudSaveInFlight = false;
+        if (resposta.sucesso) {
+          const status = document.getElementById('studio-save-status');
+          if (status) status.textContent = 'Salvo com segurança no Google Drive';
+          if (studioCloudSavePending) studioEnviarSalvamentoNuvem();
+        } else {
+          studioCloudSavePending = true;
+          const status = document.getElementById('studio-save-status');
+          if (status) status.textContent = 'Falha ao salvar na nuvem — não feche esta página';
+          showToast(resposta.mensagem || 'Falha ao salvar na nuvem.', 'error');
+        }
+        return;
+      }
+
+      // Respostas do Google Drive para o Estúdio da retrospectiva.
+      if (resposta.retrospectivaAlbuns === true) {
+        studioHandleDriveAlbumsResponse(resposta);
+        return;
+      }
+      if (resposta.retrospectivaAlbumFotos === true) {
+        studioHandleDriveAlbumFilesResponse(resposta);
+        return;
+      }
+      if (resposta.retrospectivaImagem === true) {
+        studioHandleDriveImageResponse(resposta);
+        return;
+      }
+
       // Resposta do envio anônimo de Prints do Caos (etapa do envio unificado do voto).
       if (resposta.envioPrintsCaos === true) {
         chaosPrintUploadPending = false;
@@ -1267,6 +1531,7 @@
           );
           consultarResultadosServidor(true);
           consultarListaFotosServidor(true);
+          studioSolicitarCarregamentoNuvem();
         } else {
           adminKey = '';
           sessionStorage.removeItem(ADMIN_SESSION_KEY);
@@ -1344,6 +1609,19 @@
           : resposta.participantesFotos.map(nome => String(nome || '').trim()).filter(Boolean);
         presentationPhotos = {};
 
+        return;
+      }
+
+      // Resposta anonimizada: somente a quantidade de pares completos, sem nomes, IDs ou imagens.
+      if (resposta.contagemFotosAnonima === true) {
+        studioSimulationCountPending = false;
+        if (studioSimulationCountTimeout) { clearTimeout(studioSimulationCountTimeout); studioSimulationCountTimeout = null; }
+        if (!resposta.sucesso || !Number.isFinite(Number(resposta.totalPares))) {
+          showToast(resposta.mensagem || 'Não foi possível contar os pares de fotos.', 'error');
+          return;
+        }
+        studioSimulationPhotoPairs = Math.max(0, Math.floor(Number(resposta.totalPares)));
+        studioBuildSimulationSlides();
         return;
       }
 
@@ -2781,6 +3059,9 @@
       const slidesContainer = document.getElementById('view-slides');
       if (slidesContainer) slidesContainer.classList.remove('slides-clean-mode');
       presentationPreloadPending = false;
+      studioSimulationActive = false;
+      studioSimulationSlides = [];
+      studioSimulationRevealed = {};
       presentationRenderKey = null;
       presentationLoadToken++;
       const slidesView = document.getElementById('view-slides');
@@ -2791,6 +3072,12 @@
 
     function nextSlide() {
       if (presentationPreloadPending) return;
+      if (studioSimulationActive && currentSlideIndex < studioSimulationSlides.length - 1) {
+        currentSlideIndex++;
+        presentationRenderKey = null;
+        renderCurrentSlide(true);
+        return;
+      }
       if (currentSlideIndex < getTotalSlidesCount() - 1) {
         currentSlideIndex++;
         presentationRenderKey = null;
@@ -2800,6 +3087,12 @@
 
     function prevSlide() {
       if (presentationPreloadPending) return;
+      if (studioSimulationActive && currentSlideIndex > 0) {
+        currentSlideIndex--;
+        presentationRenderKey = null;
+        renderCurrentSlide(true);
+        return;
+      }
       if (currentSlideIndex > 0) {
         currentSlideIndex--;
         presentationRenderKey = null;
@@ -2809,6 +3102,10 @@
 
     function renderCurrentSlide(force = false) {
       if (presentationPreloadPending && !force) return;
+      if (studioSimulationActive) {
+        studioRenderSimulationSlide(force);
+        return;
+      }
 
       const fotoCount = getPresentationPhotoCount();
       const extraCount = getExtraPhotosCount();
@@ -3063,11 +3360,15 @@
       lucide.createIcons();
     }
 
-    // Renderizador isolado da futura etapa de mídia extra.
-    // Aceita { src: 'URL ou data URL', title: 'legenda opcional' }.
+    // Renderiza slides criados no Estúdio. Mantém compatibilidade com itens
+    // antigos no formato { src, title }.
     function renderExtraPhotosSlide(stage, item, index) {
+      if (item && item.studioSlide && typeof studioSlidePresentationMarkup === 'function') {
+        stage.innerHTML = studioSlidePresentationMarkup(item.studioSlide);
+        return;
+      }
       if (!item || !item.src) {
-        stage.innerHTML = '<p class="text-stone-300 text-xl">Mídia extra ainda não configurada.</p>';
+        stage.innerHTML = '<p class="text-stone-300 text-xl">Slide extra não configurado.</p>';
         return;
       }
       const titulo = item.title ? String(item.title) : `Mídia extra ${index + 1}`;
@@ -3199,6 +3500,1113 @@
       document.execCommand('copy');
       document.body.removeChild(tempInput);
     }
+  
+    // =========================================================================
+    // ESTÚDIO VISUAL — WYSIWYG ISOLADO E INTEGRADO À APRESENTAÇÃO
+    // Não acessa serverResults, serverVoters, presentationPhotos,
+    // presentationChaosPrints, nem endpoints de fotos/resultados.
+    // =========================================================================
+    const STUDIO_STORAGE_KEY = 'oscar2026_studio_draft_v2'; // legado: mantido apenas para compatibilidade temporária
+    let studioCloudReady = false;
+    let studioCloudLoadPending = false;
+    let studioCloudSaveTimer = null;
+    let studioCloudSavePending = false;
+    let studioCloudSaveInFlight = false;
+    let studioCloudLastSaved = '';
+
+    // Backup recuperado do Estúdio: usado somente quando não existir rascunho local válido.
+    const STUDIO_EMBEDDED_BACKUP = {"version":2,"slides":[{"background":"#0B090A","id":"studio_mxju74el_qltux4y","title":"Melhores Sonecas","elements":[{"id":"studio_mxju74el_t9bcbzf","type":"text","x":5.851851851851851,"y":2.3748236065967614,"w":88,"h":12,"z":20,"text":"Melhores Sonecas","font":"Cinzel","size":30,"color":"#D4AF37","weight":"700","align":"center"},{"id":"studio_mxju797o_1094qcs","type":"image","x":37.84206293649957,"y":33.99359375032825,"w":33,"h":45,"z":21,"src":"https://drive.google.com/thumbnail?id=1tat47f5dI5t9qWdNgrpELGOuvjnypKHV&sz=w2000","name":"1.JPG","driveFileNumber":1,"driveFileId":"1tat47f5dI5t9qWdNgrpELGOuvjnypKHV","fit":"cover"},{"id":"studio_mxju7k23_5ocze4z","type":"image","x":3.3993355082068577,"y":34.01528746759668,"w":33,"h":45,"z":22,"src":"https://drive.google.com/thumbnail?id=1M70vc2BuKLYhKnOhupmtufPv_7BHt205&sz=w2000","name":"2.JPG","driveFileNumber":2,"driveFileId":"1M70vc2BuKLYhKnOhupmtufPv_7BHt205","fit":"cover"},{"id":"studio_mxju7ps6_os6w36j","type":"image","x":72.37047646406621,"y":34.08094746366186,"w":24,"h":45,"z":23,"src":"https://drive.google.com/thumbnail?id=1pEXIt6Ovijh5v3qxHQGXpxDsSFLE9jo0&sz=w2000","name":"3.JPG","driveFileNumber":3,"driveFileId":"1pEXIt6Ovijh5v3qxHQGXpxDsSFLE9jo0","fit":"cover"}],"driveAlbumId":"1AvgSd0wQHphkep4Jle0XGQl3nJdIXQIs","driveAlbumName":"Melhores Sonecas"},{"background":"#0B090A","id":"studio_mxjugya3_nz8q91k","title":"Bimpz Lylinsk ou algo assim","elements":[{"id":"studio_mxjugya3_pn7z4fq","type":"text","x":5.894885827629942,"y":3,"w":88,"h":12,"z":20,"text":"Bimpz Lylinsk ou algo assim","font":"Cinzel","size":22,"color":"#D4AF37","weight":"700","align":"center"},{"id":"studio_mxjux3bl_8jkgbwv","type":"image","x":16.56440729694605,"y":19.968957587277835,"w":35,"h":35,"z":21,"src":"https://drive.google.com/thumbnail?id=1H4Qotooq0e12ST4UvihkEs5H9JKfpdaI&sz=w2000","name":"1.JPG","driveFileNumber":1,"driveFileId":"1H4Qotooq0e12ST4UvihkEs5H9JKfpdaI","fit":"cover"},{"id":"studio_mxjv0tos_k4kw8gl","type":"image","x":12.583341969668279,"y":57.588412335043394,"w":35,"h":35,"z":22,"src":"https://drive.google.com/thumbnail?id=11vQcoAwJpFOp4u6jtJvbGvQVBQHw-WbS&sz=w2000","name":"2.jpg","driveFileNumber":2,"driveFileId":"11vQcoAwJpFOp4u6jtJvbGvQVBQHw-WbS","fit":"cover"},{"id":"studio_mxjv0uyz_46c9ujp","type":"image","x":49.827121683420536,"y":57.406123756750844,"w":35,"h":35,"z":23,"src":"https://drive.google.com/thumbnail?id=14bBiy3jcKHSbp5ewNeLj6vqFmzx9EEY8&sz=w2000","name":"3.JPG","driveFileNumber":3,"driveFileId":"14bBiy3jcKHSbp5ewNeLj6vqFmzx9EEY8","fit":"cover"},{"id":"studio_mxjv0vy6_0jtmiz1","type":"image","x":54.06047157925142,"y":20.053649943810942,"w":35,"h":35,"z":24,"src":"https://drive.google.com/thumbnail?id=1NnkJVpME3hCcjii1y_jEVAwEDIFbCIz5&sz=w2000","name":"4.JPG","driveFileNumber":4,"driveFileId":"1NnkJVpME3hCcjii1y_jEVAwEDIFbCIz5","fit":"cover"}],"driveAlbumId":"1d6U_ShDNd0YYVUi-kDks6avGMJKUomYM","driveAlbumName":"Bimpz Lylinsk ou algo assim"},{"id":"studio_mxkt125e_i9q78yg","title":"Casais do ano","background":"#0B090A","elements":[{"id":"studio_mxkt125e_r3edjj4","type":"text","x":6.296296296296296,"y":1.9465020576131686,"w":88,"h":12,"z":20,"text":"Casais do ano","font":"Cinzel","size":30,"color":"#D4AF37","weight":"700","align":"center"},{"id":"studio_mxkt1q7a_880r2fb","type":"image","x":9.509553713643625,"y":29.604944096799823,"w":20,"h":53,"z":22,"src":"https://drive.google.com/thumbnail?id=1tvu0eM3vziYZ3V8NpIzvetG3CZadkgO-&sz=w2000","name":"5.JPG","driveFileNumber":5,"driveFileId":"1tvu0eM3vziYZ3V8NpIzvetG3CZadkgO-","fit":"cover"},{"id":"studio_mxkt3kyx_p9vrp3t","type":"image","x":69.03128053103437,"y":31.993319477568793,"w":20,"h":50,"z":23,"src":"https://drive.google.com/thumbnail?id=1kH0citmY81lPJ4Q0k0d_5hB11Xm6Qrur&sz=w2000","name":"2.JPG","driveFileNumber":2,"driveFileId":"1kH0citmY81lPJ4Q0k0d_5hB11Xm6Qrur","fit":"cover"},{"id":"studio_mxkt9gzd_1zrd973","type":"image","x":36.23100759955449,"y":33.98115908443802,"w":25.92505018510785,"h":40.96090854871666,"z":24,"src":"https://drive.google.com/thumbnail?id=1lgNzHpQsFbZdvx4bqRWnD-gmNmR1jeYw&sz=w2000","name":"7.JPG","driveFileNumber":7,"driveFileId":"1lgNzHpQsFbZdvx4bqRWnD-gmNmR1jeYw","fit":"cover"}],"driveAlbumId":"1dGJuc1wsaBvlWRWQhWxlTfsTVOQ4Hz0d","driveAlbumName":"Casais do ano"},{"id":"studio_mxktazjq_u79lvy3","title":"Casais do ano","background":"#0B090A","elements":[{"id":"studio_mxktazjq_lkb0bnr","type":"text","x":6.162079496409523,"y":3,"w":88,"h":12,"z":20,"text":"Casais do ano","font":"Cinzel","size":30,"color":"#D4AF37","weight":"700","align":"center"},{"id":"studio_mxktb5ku_rns5sx7","type":"image","x":8.249705457757255,"y":22.65466178548131,"w":38,"h":30,"z":21,"src":"https://drive.google.com/thumbnail?id=1b8t0RSn6Xh_f3ckKdD0v5kul_AgqcXLW&sz=w2000","name":"1.JPG","driveFileNumber":1,"driveFileId":"1b8t0RSn6Xh_f3ckKdD0v5kul_AgqcXLW","fit":"cover"},{"id":"studio_mxktgck5_as9spcg","type":"image","x":52.625616617666665,"y":26.868123881256217,"w":29.57213327733333,"h":56.15235008103728,"z":23,"src":"https://drive.google.com/thumbnail?id=1_gN7LIzhAa0d-qeAg6fWLuR3WsV6E30r&sz=w2000","name":"3.JPG","driveFileNumber":3,"driveFileId":"1_gN7LIzhAa0d-qeAg6fWLuR3WsV6E30r","fit":"cover"},{"id":"studio_mxktio9r_5vd4agz","type":"image","x":8.352006850973543,"y":54.94867639113993,"w":38,"h":30,"z":24,"src":"https://drive.google.com/thumbnail?id=1EWdygfp5K9L1bCsTprb6XNflscUPYJb6&sz=w2000","name":"6.JPG","driveFileNumber":6,"driveFileId":"1EWdygfp5K9L1bCsTprb6XNflscUPYJb6","fit":"cover"}],"driveAlbumId":"1dGJuc1wsaBvlWRWQhWxlTfsTVOQ4Hz0d","driveAlbumName":"Casais do ano"},{"id":"studio_mxktyu9f_t2ugquq","title":"Caliências","background":"#0B090A","elements":[{"id":"studio_mxktyu9f_okvasyn","type":"text","x":6,"y":3,"w":88,"h":12,"z":20,"text":"Caliências","font":"Cinzel","size":30,"color":"#D4AF37","weight":"700","align":"center"},{"id":"studio_mxktz46u_ky1wkuh","type":"image","x":3.0603791223428516,"y":21.103397174595237,"w":38.27759135794727,"h":29.364022223516542,"z":21,"src":"https://drive.google.com/thumbnail?id=1pDA77PRJhYb9jd3BmUDEivZwxbME98-t&sz=w2000","name":"1.JPG","driveFileNumber":1,"driveFileId":"1pDA77PRJhYb9jd3BmUDEivZwxbME98-t","fit":"cover"},{"id":"studio_mxktz510_q1xarxr","type":"image","x":2.5052038187676016,"y":53.426630163355654,"w":38.55517530357524,"h":40.15807017733431,"z":22,"src":"https://drive.google.com/thumbnail?id=1buwL6nCv7QPc4QUUCReiJgHN-g7O7KmP&sz=w2000","name":"2.JPG","driveFileNumber":2,"driveFileId":"1buwL6nCv7QPc4QUUCReiJgHN-g7O7KmP","fit":"cover"},{"id":"studio_mxktz5wb_6yllsg1","type":"image","x":45.392090195473244,"y":48.922665989169715,"w":29.53365630291006,"h":43.4283345355566,"z":23,"src":"https://drive.google.com/thumbnail?id=1ajOU8E5ssUeyhrfLdLQgGyxmiKsUKKvI&sz=w2000","name":"3.JPG","driveFileNumber":3,"driveFileId":"1ajOU8E5ssUeyhrfLdLQgGyxmiKsUKKvI","fit":"cover"},{"id":"studio_mxktz6w3_gbt4x5k","type":"image","x":69.26440587962956,"y":25.661192048512017,"w":20.373356447909853,"h":44.90878222118676,"z":24,"src":"https://drive.google.com/thumbnail?id=1FnV-cf9Qc9A6E9K5gNYrFg4saV1XFmel&sz=w2000","name":"4.JPG","driveFileNumber":4,"driveFileId":"1FnV-cf9Qc9A6E9K5gNYrFg4saV1XFmel","fit":"cover"}],"driveAlbumId":"1ut82Fypoo9DQXOv94h1wfLNqxRom0CFU","driveAlbumName":"Caliências"},{"id":"studio_mxktn3m1_rlypfzp","title":"Mais cuiudas","background":"#0B090A","elements":[{"id":"studio_mxktn3m1_ek8xp0e","type":"text","x":6,"y":2.7532521303334767,"w":88,"h":12,"z":20,"text":"Mais cuiudas","font":"Cinzel","size":30,"color":"#D4AF37","weight":"700","align":"center"},{"id":"studio_mxktow3z_tmef317","type":"image","x":10.55516789125594,"y":24.80454274358331,"w":23.843166886738427,"h":65,"z":21,"src":"https://drive.google.com/thumbnail?id=1L60UknOh15EXt3VyjGuotCUz0rL_ts7b&sz=w2000","name":"1.JPG","driveFileNumber":1,"driveFileId":"1L60UknOh15EXt3VyjGuotCUz0rL_ts7b","fit":"cover"},{"id":"studio_mxktoxa1_gippjqx","type":"image","x":63.296347342468565,"y":24.557781696460456,"w":24,"h":66,"z":22,"src":"https://drive.google.com/thumbnail?id=173fV1i22VWkQjkyOgWCR1XFrYQH_-_kJ&sz=w2000","name":"2.JPG","driveFileNumber":2,"driveFileId":"173fV1i22VWkQjkyOgWCR1XFrYQH_-_kJ","fit":"cover"},{"id":"studio_mxktso03_310nwiz","type":"image","x":37.75850574758651,"y":25,"w":24,"h":65,"z":23,"src":"https://drive.google.com/thumbnail?id=1mr1d43vSsdQk1K63wtg0sQvhCooiQG3o&sz=w2000","name":"3.JPG","driveFileNumber":3,"driveFileId":"1mr1d43vSsdQk1K63wtg0sQvhCooiQG3o","fit":"cover"}],"driveAlbumId":"1AkO0-qqx312B5XxM9qrzdRcI_4DmDDYg","driveAlbumName":"Mais cuiudas"},{"id":"studio_mxkjhxip_s3n9rv5","title":"Melhores da galera","background":"#0B090A","elements":[{"id":"studio_mxkjhxip_n1gwdws","type":"text","x":6,"y":2.7532587190616384,"w":88,"h":12,"z":20,"text":"Melhores da galera","font":"Cinzel","size":30,"color":"#D4AF37","weight":"700","align":"center"},{"id":"studio_mxkjkvic_gwki3g8","type":"image","x":38,"y":33.56639566395664,"w":24,"h":45,"z":21,"src":"https://drive.google.com/thumbnail?id=1x7bGEtPX3fxzY4PtJq3Ay5NBbZs9GpW_&sz=w2000","name":"1.JPG","driveFileNumber":1,"driveFileId":"1x7bGEtPX3fxzY4PtJq3Ay5NBbZs9GpW_","fit":"cover"},{"id":"studio_mxkjl2ry_bsr756f","type":"image","x":64,"y":34,"w":33,"h":45,"z":24,"src":"https://drive.google.com/thumbnail?id=1zIZedAAPEz6AjMz3jdLZJGF2BWdPcJD_&sz=w2000","name":"2.jpg","driveFileNumber":2,"driveFileId":"1zIZedAAPEz6AjMz3jdLZJGF2BWdPcJD_","fit":"cover"},{"id":"studio_mxkjl7jw_vnuibly","type":"image","x":3,"y":34,"w":33,"h":45,"z":23,"src":"https://drive.google.com/thumbnail?id=185Lg4pmO-aL9Cou9Xe99W0rJOfhShOlE&sz=w2000","name":"3.jpg","driveFileNumber":3,"driveFileId":"185Lg4pmO-aL9Cou9Xe99W0rJOfhShOlE","fit":"cover"}],"driveAlbumId":"1c87eICet_rOX_4rvY7y0K7YtQ_XA2h0o","driveAlbumName":"Melhores da galera"}]};
+    const STUDIO_ENABLED_KEY = 'oscar2026_studio_enabled_v2';
+    let studioSlides = [];
+    let studioSelectedId = null;
+    let studioSelectedElementId = null;
+    let studioPointerState = null;
+    let studioDriveAlbums = [];
+    let studioDriveAlbumFiles = [];
+    let studioDriveActiveAlbum = null;
+    let studioDriveAlbumsPending = false;
+    let studioDriveAlbumFilesPending = false;
+    let studioDriveRequestTimeout = null;
+    // Imagens privadas ficam apenas em memória no navegador; nunca são gravadas
+    // no JSON do Estúdio nem sincronizadas como base64 para a nuvem.
+    const studioDriveImageCache = new Map();
+    const studioDriveImageQueue = [];
+    const studioDriveImageQueued = new Set();
+    let studioDriveImagePending = false;
+    let studioDriveImageRequestTimeout = null;
+
+    function studioId() {
+      return 'studio_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 9);
+    }
+
+    function studioEscape(value) {
+      return String(value ?? '').replace(/[&<>"']/g, char => ({
+        '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+      })[char]);
+    }
+
+    function studioCurrent() {
+      return studioSlides.find(slide => slide.id === studioSelectedId) || null;
+    }
+
+    function studioSelectedElement() {
+      const slide = studioCurrent();
+      return slide && studioSelectedElementId
+        ? slide.elements.find(element => element.id === studioSelectedElementId) || null
+        : null;
+    }
+
+    function studioDefaultElement(type, properties = {}) {
+      return { id:studioId(), type, x:10, y:10, w:80, h:20, z:1, ...properties };
+    }
+
+    function studioCreateSlide(layout = 'blank') {
+      const slide = { id:studioId(), title:'Novo Slide', background:'#0B090A', elements:[] };
+
+      if (layout === 'title') {
+        slide.title = 'Título e Legenda';
+        slide.elements.push(
+          studioDefaultElement('text', {
+            text:'Título da apresentação', x:10, y:29, w:80, h:18,
+            font:'Cinzel', size:42, color:'#D4AF37', weight:'700', align:'center', z:2
+          }),
+          studioDefaultElement('text', {
+            text:'Escreva sua legenda aqui', x:15, y:53, w:70, h:12,
+            font:'Plus Jakarta Sans', size:20, color:'#292323', weight:'400', align:'center', z:3
+          })
+        );
+      } else if (layout === 'photo') {
+        slide.title = 'Foto em Destaque';
+        slide.elements.push(studioDefaultElement('image', {
+          src:'', name:'Foto em destaque', x:15, y:8, w:70, h:84, fit:'contain', z:1
+        }));
+      } else if (layout === 'two') {
+        slide.title = 'Duas Fotos';
+        slide.elements.push(
+          studioDefaultElement('image', {src:'',name:'Foto 1',x:3,y:8,w:46,h:84,fit:'cover',z:1}),
+          studioDefaultElement('image', {src:'',name:'Foto 2',x:51,y:8,w:46,h:84,fit:'cover',z:2})
+        );
+      } else {
+        slide.title = 'Em Branco';
+      }
+      return slide;
+    }
+
+    function studioLoad() {
+      // A nuvem será a fonte oficial. O backup incorporado é usado apenas como
+      // ponto de partida caso ainda não exista um Estúdio salvo no Drive.
+      const saved = STUDIO_EMBEDDED_BACKUP;
+      if (saved && saved.version === 2 && Array.isArray(saved.slides)) {
+        studioSlides = saved.slides.filter(slide =>
+          slide && slide.id && Array.isArray(slide.elements)
+        ).map(slide => ({ background:'#0B090A', ...slide }));
+      }
+      if (!studioSlides.length) studioSlides = [studioCreateSlide('blank')];
+      studioSelectedId = studioSlides[0].id;
+      ENABLE_EXTRA_PHOTOS_SLIDE = studioSlides.length > 0;
+      studioSyncPresentation();
+    }
+
+    function studioSolicitarCarregamentoNuvem() {
+      if (!estaAdminAutenticado() || studioCloudLoadPending || studioCloudReady) return;
+      studioCloudLoadPending = true;
+      const status = document.getElementById('studio-save-status');
+      if (status) status.textContent = 'Consultando cópia segura na nuvem…';
+      enviarPayloadAppsScript({ acao:'consultarEstudioNuvem', adminKey:adminKey });
+    }
+
+    function studioAgendarSalvamentoNuvem() {
+      if (!studioCloudReady || !estaAdminAutenticado()) return;
+      studioCloudSavePending = true;
+      if (studioCloudSaveTimer) clearTimeout(studioCloudSaveTimer);
+      studioCloudSaveTimer = setTimeout(studioEnviarSalvamentoNuvem, 1200);
+      const status = document.getElementById('studio-save-status');
+      if (status) status.textContent = 'Enviando alterações para o Google Drive…';
+    }
+
+    function studioEnviarSalvamentoNuvem() {
+      if (!studioCloudReady || !estaAdminAutenticado() || studioCloudSaveInFlight || !studioCloudSavePending) return;
+      studioCloudSavePending = false;
+      studioCloudSaveInFlight = true;
+      const rascunho = { version:2, slides:studioSlides };
+      studioCloudLastSaved = JSON.stringify(rascunho);
+      try {
+        enviarPayloadAppsScript({ acao:'salvarEstudioNuvem', adminKey:adminKey, rascunho:rascunho });
+      } catch (erro) {
+        studioCloudSaveInFlight = false;
+        studioCloudSavePending = true;
+        const status = document.getElementById('studio-save-status');
+        if (status) status.textContent = 'Falha de conexão — alterações ainda não sincronizadas';
+        showToast('Não foi possível enviar as alterações para a nuvem. Não feche esta página.', 'error');
+      }
+    }
+
+    function studioSalvarNuvemAgora() {
+      if (!estaAdminAutenticado()) {
+        showToast('Entre como administrador para salvar o Estúdio.', 'error');
+        return;
+      }
+      if (!studioCloudReady) {
+        studioSolicitarCarregamentoNuvem();
+        showToast('Aguarde a recuperação da cópia na nuvem antes de salvar.', 'info');
+        return;
+      }
+      if (studioCloudSaveTimer) clearTimeout(studioCloudSaveTimer);
+      studioCloudSavePending = true;
+      studioEnviarSalvamentoNuvem();
+    }
+
+    // Impede fechar/atualizar a página enquanto uma alteração ainda não chegou
+    // ao Google Drive. O aviso é removido automaticamente após a confirmação.
+    window.addEventListener('beforeunload', function(event) {
+      if (studioCloudReady && (studioCloudSavePending || studioCloudSaveInFlight)) {
+        event.preventDefault();
+        event.returnValue = '';
+      }
+    });
+
+    function studioSyncPresentation() {
+      EXTRA_PHOTOS = studioSlides.map(slide => ({ studioSlide:slide }));
+    }
+
+    function studioSave() {
+      try {
+        studioSyncPresentation();
+        if (studioCloudReady) studioAgendarSalvamentoNuvem();
+        const status = document.getElementById('studio-save-status');
+        if (status) status.textContent = studioCloudReady
+          ? 'Alterações sincronizadas automaticamente'
+          : 'Aguardando conexão segura com a nuvem';
+        return true;
+      } catch (error) {
+        console.error('Erro ao preparar o salvamento do Estúdio:', error);
+        showToast('Não foi possível preparar o salvamento do Estúdio.', 'error');
+        return false;
+      }
+    }
+
+    function studioCommitChange() {
+      if (!estaAdminAutenticado()) return;
+
+      ENABLE_EXTRA_PHOTOS_SLIDE = true;
+      // A ativação da apresentação é derivada dos slides salvos na nuvem.
+
+      if (!studioSave()) return;
+      studioUpdateFeatureStatus();
+      studioRender();
+
+      const presentation = document.getElementById('view-slides');
+      if (presentation && !presentation.classList.contains('hidden')) {
+        currentSlideIndex = Math.min(currentSlideIndex, Math.max(0, getTotalSlidesCount() - 1));
+        presentationRenderKey = null;
+        renderCurrentSlide(true);
+      }
+    }
+
+    function studioUpdateFeatureStatus() {
+      const status = document.getElementById('studio-feature-status');
+      if (status) status.textContent = ENABLE_EXTRA_PHOTOS_SLIDE
+        ? 'Melhores Momentos ativado'
+        : 'Melhores Momentos desativado';
+    }
+
+
+    function studioRenderDriveAlbumSelect() {
+      const select = document.getElementById('studio-drive-album');
+      if (!select) return;
+      const selected = select.value;
+      select.innerHTML = '<option value="">Selecione um álbum do Drive</option>' +
+        studioDriveAlbums.map(album => {
+          const rotulo = album.caminho && album.caminho !== album.nome
+            ? album.caminho
+            : album.nome;
+          return `<option value="${studioEscape(album.id)}">${studioEscape(rotulo)}</option>`;
+        }).join('');
+      if (selected && studioDriveAlbums.some(album => album.id === selected)) select.value = selected;
+    }
+
+    function studioLoadDriveAlbums() {
+      if (!estaAdminAutenticado()) {
+        showToast('Entre como administrador para consultar os álbuns.', 'error');
+        return;
+      }
+      if (studioDriveAlbumsPending) return;
+      studioDriveAlbumsPending = true;
+      try {
+        enviarPayloadAppsScript({ acao:'listarAlbunsRetrospectiva', adminKey:adminKey });
+        if (studioDriveRequestTimeout) clearTimeout(studioDriveRequestTimeout);
+        studioDriveRequestTimeout = setTimeout(() => {
+          studioDriveAlbumsPending = false;
+          showToast('O Drive demorou para responder. Tente atualizar os álbuns novamente.', 'error');
+        }, 25000);
+      } catch (erro) {
+        studioDriveAlbumsPending = false;
+        showToast(erro.message || 'Não foi possível consultar o Google Drive.', 'error');
+      }
+    }
+
+    function studioLoadDriveAlbum() {
+      if (!estaAdminAutenticado()) return;
+      const select = document.getElementById('studio-drive-album');
+      const albumId = select?.value || '';
+      const album = studioDriveAlbums.find(item => item.id === albumId);
+      if (!album) {
+        showToast('Selecione primeiro um álbum do Google Drive.', 'info');
+        return;
+      }
+      if (studioDriveAlbumFilesPending) return;
+
+      studioDriveAlbumFilesPending = true;
+      studioDriveActiveAlbum = album;
+      try {
+        enviarPayloadAppsScript({
+          acao:'consultarFotosAlbumRetrospectiva',
+          albumId:album.id,
+          adminKey:adminKey
+        });
+        if (studioDriveRequestTimeout) clearTimeout(studioDriveRequestTimeout);
+        studioDriveRequestTimeout = setTimeout(() => {
+          studioDriveAlbumFilesPending = false;
+          showToast('O álbum demorou para carregar. Tente novamente.', 'error');
+        }, 30000);
+      } catch (erro) {
+        studioDriveAlbumFilesPending = false;
+        showToast(erro.message || 'Não foi possível carregar o álbum.', 'error');
+      }
+    }
+
+    function studioHandleDriveAlbumsResponse(resposta) {
+      studioDriveAlbumsPending = false;
+      if (studioDriveRequestTimeout) {
+        clearTimeout(studioDriveRequestTimeout);
+        studioDriveRequestTimeout = null;
+      }
+      if (!resposta.sucesso || !Array.isArray(resposta.albuns)) {
+        showToast(resposta.mensagem || 'Não foi possível listar os álbuns do Drive.', 'error');
+        return;
+      }
+      studioDriveAlbums = resposta.albuns;
+      studioRenderDriveAlbumSelect();
+      showToast(`${studioDriveAlbums.length} álbum(ns) encontrado(s) na pasta Melhores Momentos 2026.`, 'success');
+    }
+
+    function studioImageSource(element) {
+      if (!element) return '';
+      const fileId = String(element.driveFileId || '');
+      return (fileId && studioDriveImageCache.get(fileId)) || element.src || '';
+    }
+
+    function studioQueueDriveImage(albumId, fileId) {
+      if (!estaAdminAutenticado()) return;
+      const album = String(albumId || '').trim();
+      const file = String(fileId || '').trim();
+      if (!album || !file || studioDriveImageCache.has(file) || studioDriveImageQueued.has(file)) return;
+      studioDriveImageQueued.add(file);
+      studioDriveImageQueue.push({ albumId:album, fileId:file });
+      studioProcessDriveImageQueue();
+    }
+
+    function studioQueueAllSavedDriveImages() {
+      if (!estaAdminAutenticado()) return;
+      studioSlides.forEach(slide => {
+        if (!slide.driveAlbumId) return;
+        (slide.elements || []).forEach(element => {
+          if (element.type === 'image' && element.driveFileId) {
+            studioQueueDriveImage(slide.driveAlbumId, element.driveFileId);
+          }
+        });
+      });
+    }
+
+    function studioProcessDriveImageQueue() {
+      if (!estaAdminAutenticado() || studioDriveImagePending || !studioDriveImageQueue.length) return;
+      const item = studioDriveImageQueue.shift();
+      studioDriveImagePending = true;
+      try {
+        enviarPayloadAppsScript({
+          acao:'consultarImagemRetrospectiva',
+          albumId:item.albumId,
+          fileId:item.fileId,
+          adminKey:adminKey
+        });
+        if (studioDriveImageRequestTimeout) clearTimeout(studioDriveImageRequestTimeout);
+        studioDriveImageRequestTimeout = setTimeout(() => {
+          if (!studioDriveImagePending) return;
+          studioDriveImagePending = false;
+          studioDriveImageQueued.delete(item.fileId);
+          showToast('Uma imagem do álbum demorou para carregar. Você pode atualizar o álbum e tentar novamente.', 'error');
+          studioProcessDriveImageQueue();
+        }, 35000);
+      } catch (erro) {
+        studioDriveImagePending = false;
+        studioDriveImageQueued.delete(item.fileId);
+        showToast(erro.message || 'Não foi possível solicitar uma imagem privada.', 'error');
+        studioProcessDriveImageQueue();
+      }
+    }
+
+    function studioHandleDriveImageResponse(resposta) {
+      studioDriveImagePending = false;
+      if (studioDriveImageRequestTimeout) {
+        clearTimeout(studioDriveImageRequestTimeout);
+        studioDriveImageRequestTimeout = null;
+      }
+      const fileId = String(resposta.fileId || '');
+      studioDriveImageQueued.delete(fileId);
+      if (resposta.sucesso && typeof resposta.imagem === 'string' && resposta.imagem.startsWith('data:image/')) {
+        studioDriveImageCache.set(fileId, resposta.imagem);
+        // Atualiza somente a visualização. Não chama studioCommitChange para
+        // impedir que o base64 seja incorporado ao arquivo salvo na nuvem.
+        studioRender();
+        const presentation = document.getElementById('view-slides');
+        if (presentation && !presentation.classList.contains('hidden')) {
+          presentationRenderKey = null;
+          renderCurrentSlide(true);
+        }
+      } else if (resposta.mensagem) {
+        console.warn(resposta.mensagem);
+      }
+      studioProcessDriveImageQueue();
+    }
+
+    function studioHandleDriveAlbumFilesResponse(resposta) {
+      studioDriveAlbumFilesPending = false;
+      if (studioDriveRequestTimeout) {
+        clearTimeout(studioDriveRequestTimeout);
+        studioDriveRequestTimeout = null;
+      }
+      if (!resposta.sucesso || !Array.isArray(resposta.fotos)) {
+        showToast(resposta.mensagem || 'Não foi possível ler as fotos deste álbum.', 'error');
+        return;
+      }
+
+      const album = studioDriveAlbums.find(item => item.id === resposta.albumId) || studioDriveActiveAlbum;
+      if (!album) {
+        showToast('O álbum retornado pelo Drive não corresponde ao selecionado.', 'error');
+        return;
+      }
+
+      studioDriveActiveAlbum = { id:resposta.albumId, nome:resposta.albumNome || album.nome };
+      studioDriveAlbumFiles = resposta.fotos;
+
+      const porNumero = new Map();
+      studioDriveAlbumFiles.forEach(photo => {
+        if (!porNumero.has(Number(photo.numero))) porNumero.set(Number(photo.numero), photo);
+      });
+
+      // Atualiza espaços numerados que já existiam em slides deste mesmo álbum.
+      studioSlides.forEach(slide => {
+        if (slide.driveAlbumId !== studioDriveActiveAlbum.id) return;
+        slide.elements.forEach(element => {
+          if (element.type !== 'image' || !element.driveFileNumber) return;
+          const photo = porNumero.get(Number(element.driveFileNumber));
+          if (photo) {
+            element.src = photo.url;
+            element.driveFileId = photo.id;
+            element.name = photo.nome;
+          } else {
+            element.src = '';
+            element.driveFileId = '';
+            element.name = `Foto ${element.driveFileNumber} não encontrada`;
+          }
+        });
+      });
+
+      // Busca as imagens privadas dos elementos já existentes deste álbum.
+      studioSlides.forEach(slide => {
+        if (slide.driveAlbumId !== studioDriveActiveAlbum.id) return;
+        (slide.elements || []).forEach(element => {
+          if (element.type === 'image' && element.driveFileId) {
+            studioQueueDriveImage(slide.driveAlbumId, element.driveFileId);
+          }
+        });
+      });
+
+      // Cada abertura do álbum cria uma nova página em branco com o nome da subpasta.
+      const slide = studioCreateSlide('blank');
+      slide.title = studioDriveActiveAlbum.nome;
+      slide.driveAlbumId = studioDriveActiveAlbum.id;
+      slide.driveAlbumName = studioDriveActiveAlbum.nome;
+      slide.elements.push(studioDefaultElement('text', {
+        text:studioDriveActiveAlbum.nome,
+        x:6, y:3, w:88, h:12,
+        font:'Cinzel', size:30, color:'#D4AF37',
+        weight:'700', align:'center', z:20
+      }));
+      const currentIndex = studioSlides.findIndex(item => item.id === studioSelectedId);
+      studioSlides.splice(currentIndex < 0 ? studioSlides.length : currentIndex + 1, 0, slide);
+      studioSelectedId = slide.id;
+      studioSelectedElementId = null;
+      studioCommitChange();
+
+      const duplicados = Array.isArray(resposta.numerosDuplicados) ? resposta.numerosDuplicados : [];
+      const numerosEncontrados = studioDriveAlbumFiles
+        .map(photo => Number(photo.numero))
+        .filter(numero => Number.isInteger(numero) && numero > 0)
+        .sort((a, b) => a - b);
+      let mensagem = `${studioDriveActiveAlbum.nome}: ${studioDriveAlbumFiles.length} foto(s) numerada(s) encontrada(s).`;
+      if (numerosEncontrados.length) mensagem += ` Arquivos: ${[...new Set(numerosEncontrados)].join(', ')}.`;
+      if (duplicados.length) mensagem += ` Números duplicados: ${duplicados.join(', ')}.`;
+      if (!studioDriveAlbumFiles.length) mensagem += ' Nenhum arquivo de imagem numerado foi localizado diretamente nesta pasta.';
+      showToast(mensagem, duplicados.length || !studioDriveAlbumFiles.length ? 'info' : 'success');
+    }
+
+    function studioAddDrivePhotoSlot() {
+      if (!estaAdminAutenticado()) return;
+      const slide = studioCurrent();
+      if (!slide) return;
+      if (!slide.driveAlbumId) {
+        showToast('Abra um álbum do Drive antes de adicionar espaços numerados.', 'info');
+        return;
+      }
+
+      const totalFotos = slide.elements.filter(element => element.type === 'image').length;
+      if (totalFotos >= 7) {
+        showToast('Cada slide pode ter no máximo 7 espaços de fotos.', 'info');
+        return;
+      }
+
+      const resposta = prompt('Qual número do arquivo você quer colocar neste espaço?\\nExemplo: 1 busca 1.jpg ou 01 - nome.jpg');
+      if (resposta === null) return;
+      const numero = Number(String(resposta).trim());
+      if (!Number.isInteger(numero) || numero < 1) {
+        showToast('Informe um número inteiro maior que zero.', 'error');
+        return;
+      }
+      if (slide.elements.some(element => element.type === 'image' && Number(element.driveFileNumber) === numero)) {
+        showToast(`O arquivo ${numero} já está neste slide.`, 'info');
+        return;
+      }
+
+      const photo = studioDriveAlbumFiles.find(item => Number(item.numero) === numero);
+      const element = studioDefaultElement('image', {
+        src:photo?.url || '',
+        name:photo?.nome || `Foto ${numero} não encontrada`,
+        driveFileNumber:numero,
+        driveFileId:photo?.id || '',
+        x:10, y:10, w:38, h:38, fit:'cover', z:studioNextLayer()
+      });
+      slide.elements.push(element);
+      studioSelectedElementId = element.id;
+      studioCommitChange();
+      if (photo?.id) studioQueueDriveImage(slide.driveAlbumId, photo.id);
+
+      if (!photo) {
+        showToast(`Espaço ${numero} criado. A foto será vinculada quando o arquivo ${numero} existir no Drive e o álbum for atualizado.`, 'info');
+      }
+    }
+
+    function studioChangeDriveNumber(value) {
+      const element = studioSelectedElement();
+      const slide = studioCurrent();
+      if (!element || element.type !== 'image' || !slide?.driveAlbumId) return;
+
+      const numero = Number(value);
+      if (!Number.isInteger(numero) || numero < 1) {
+        showToast('Informe um número inteiro maior que zero.', 'error');
+        studioUpdateInspector();
+        return;
+      }
+      const duplicado = slide.elements.some(item =>
+        item.id !== element.id && item.type === 'image' && Number(item.driveFileNumber) === numero
+      );
+      if (duplicado) {
+        showToast('Este número já está sendo usado neste slide.', 'info');
+        studioUpdateInspector();
+        return;
+      }
+
+      const photo = studioDriveAlbumFiles.find(item => Number(item.numero) === numero);
+      element.driveFileNumber = numero;
+      element.src = photo?.url || '';
+      element.driveFileId = photo?.id || '';
+      element.name = photo?.nome || `Foto ${numero} não encontrada`;
+      studioCommitChange();
+      if (photo?.id) studioQueueDriveImage(slide.driveAlbumId, photo.id);
+    }
+
+    function studioAddSlide() {
+      if (!estaAdminAutenticado()) return;
+      const layout = document.getElementById('studio-new-layout')?.value || 'blank';
+      const slide = studioCreateSlide(layout);
+      const index = studioSlides.findIndex(item => item.id === studioSelectedId);
+      studioSlides.splice(index < 0 ? studioSlides.length : index + 1, 0, slide);
+      studioSelectedId = slide.id;
+      studioSelectedElementId = null;
+      studioCommitChange();
+      showToast('Slide criado e incluído na apresentação.', 'success');
+    }
+
+    function studioSelectSlide(id) {
+      if (!estaAdminAutenticado() || !studioSlides.some(slide => slide.id === id)) return;
+      studioSelectedId = id;
+      studioSelectedElementId = null;
+      studioRender();
+    }
+
+    function studioDuplicateSlide() {
+      if (!estaAdminAutenticado()) return;
+      const source = studioCurrent();
+      if (!source) return;
+      const copy = JSON.parse(JSON.stringify(source));
+      copy.id = studioId();
+      copy.title = (copy.title || 'Slide') + ' — cópia';
+      copy.elements.forEach(element => element.id = studioId());
+      studioSlides.splice(studioSlides.indexOf(source) + 1, 0, copy);
+      studioSelectedId = copy.id;
+      studioSelectedElementId = null;
+      studioCommitChange();
+    }
+
+    function studioDeleteSlide() {
+      if (!estaAdminAutenticado()) return;
+      if (studioSlides.length <= 1) {
+        showToast('Mantenha ao menos um slide no Estúdio.', 'info');
+        return;
+      }
+      const index = studioSlides.findIndex(slide => slide.id === studioSelectedId);
+      if (index < 0) return;
+      studioSlides.splice(index, 1);
+      studioSelectedId = studioSlides[Math.max(0, index - 1)].id;
+      studioSelectedElementId = null;
+      studioCommitChange();
+    }
+
+    function studioMoveSlide(direction) {
+      if (!estaAdminAutenticado()) return;
+      const index = studioSlides.findIndex(slide => slide.id === studioSelectedId);
+      const next = index + direction;
+      if (index < 0 || next < 0 || next >= studioSlides.length) return;
+      [studioSlides[index], studioSlides[next]] = [studioSlides[next], studioSlides[index]];
+      studioCommitChange();
+    }
+
+    function studioRenameSlide(value) {
+      const slide = studioCurrent();
+      if (!slide || !estaAdminAutenticado()) return;
+      slide.title = value;
+      studioCommitChange();
+    }
+
+    function studioAddText() {
+      if (!estaAdminAutenticado()) return;
+      const slide = studioCurrent();
+      if (!slide) return;
+      const element = studioDefaultElement('text', {
+        text:'Digite seu texto', x:20, y:35, w:60, h:18,
+        font:'Cinzel', size:30, color:'#D4AF37', weight:'700',
+        align:'center', z:studioNextLayer()
+      });
+      slide.elements.push(element);
+      studioSelectedElementId = element.id;
+      studioCommitChange();
+    }
+
+    function studioAskImage() {
+      if (!estaAdminAutenticado()) return;
+      const choice = confirm('Adicionar uma imagem do computador?\n\nOK: escolher arquivo local.\nCancelar: informar URL da imagem.');
+      if (choice) {
+        document.getElementById('studio-file-input')?.click();
+      } else {
+        const url = prompt('Cole a URL da imagem:');
+        if (url) studioAddImageUrl(url);
+      }
+    }
+
+    function studioAddImageUrl(url) {
+      if (!estaAdminAutenticado()) return;
+      const value = String(url || '').trim();
+      if (!/^(https?:\/\/|data:image\/|\.{1,2}\/|\/)/i.test(value)) {
+        showToast('Informe uma URL ou caminho válido de imagem.', 'error');
+        return;
+      }
+      studioAddImageObject(value, 'Imagem por URL');
+    }
+
+    async function studioAddImageFiles(files) {
+      if (!estaAdminAutenticado()) return;
+      for (const file of Array.from(files || [])) {
+        if (!file.type.startsWith('image/')) continue;
+        if (file.size > 5 * 1024 * 1024) {
+          showToast(file.name + ' excede o limite de 5 MB por imagem.', 'error');
+          continue;
+        }
+        try {
+          const dataUrl = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = reject;
+            reader.readAsDataURL(file);
+          });
+          studioAddImageObject(dataUrl, file.name);
+        } catch (error) {
+          showToast('Não foi possível carregar ' + file.name, 'error');
+        }
+      }
+      const input = document.getElementById('studio-file-input');
+      if (input) input.value = '';
+    }
+
+    function studioAddImageObject(src, name) {
+      if (!estaAdminAutenticado()) return;
+      const slide = studioCurrent();
+      if (!slide) return;
+      const element = studioDefaultElement('image', {
+        src, name:name || 'Imagem', x:20, y:15, w:45, h:55,
+        fit:'cover', z:studioNextLayer()
+      });
+      slide.elements.push(element);
+      studioSelectedElementId = element.id;
+      studioCommitChange();
+    }
+
+    function studioNextLayer() {
+      const slide = studioCurrent();
+      return slide
+        ? Math.max(0, ...slide.elements.map(element => Number(element.z) || 0)) + 1
+        : 1;
+    }
+
+    function studioLayerSelected(direction) {
+      if (!estaAdminAutenticado()) return;
+      const element = studioSelectedElement();
+      const slide = studioCurrent();
+      if (!element || !slide) return;
+      const others = slide.elements.filter(item => item.id !== element.id);
+      element.z = direction > 0
+        ? Math.max(0, ...others.map(item => Number(item.z) || 0)) + 1
+        : Math.min(0, ...others.map(item => Number(item.z) || 0)) - 1;
+      studioCommitChange();
+    }
+
+    function studioDeleteSelected() {
+      if (!estaAdminAutenticado()) return;
+      const slide = studioCurrent();
+      if (!slide || !studioSelectedElementId) return;
+      slide.elements = slide.elements.filter(element => element.id !== studioSelectedElementId);
+      studioSelectedElementId = null;
+      studioCommitChange();
+    }
+
+    function studioSetSelected(property, value) {
+      if (!estaAdminAutenticado()) return;
+      const element = studioSelectedElement();
+      if (!element) return;
+      const numeric = ['x','y','w','h'].includes(property);
+      element[property] = numeric ? Number(value) : value;
+      element.x = Math.max(0, Math.min(100, Number(element.x) || 0));
+      element.y = Math.max(0, Math.min(100, Number(element.y) || 0));
+      element.w = Math.max(2, Math.min(100, Number(element.w) || 2));
+      element.h = Math.max(2, Math.min(100, Number(element.h) || 2));
+      studioCommitChange();
+    }
+
+    function studioFormatSelected(property, value) {
+      if (!estaAdminAutenticado()) return;
+      const element = studioSelectedElement();
+      if (!element || element.type !== 'text') {
+        showToast('Selecione uma caixa de texto primeiro.', 'info');
+        return;
+      }
+      if (property === 'size') element.size = Math.max(8, Math.min(160, Number(value) || 30));
+      else element[property] = value;
+      studioCommitChange();
+    }
+
+    function studioUpdateInspector() {
+      const element = studioSelectedElement();
+      const label = document.getElementById('studio-selection-label');
+      if (label) label.textContent = !element ? 'Nenhum elemento selecionado'
+        : element.type === 'text' ? 'Caixa de texto' : 'Imagem';
+
+      ['x','y','w','h'].forEach(property => {
+        const input = document.getElementById('studio-prop-' + property);
+        if (input) input.value = element ? Math.round(element[property]) : '';
+      });
+
+      const fit = document.getElementById('studio-image-fit');
+      if (fit) {
+        fit.value = element?.fit || 'cover';
+        fit.disabled = !element || element.type !== 'image';
+      }
+      const driveNumber = document.getElementById('studio-drive-number');
+      if (driveNumber) {
+        driveNumber.value = element?.type === 'image' ? (element.driveFileNumber || '') : '';
+        driveNumber.disabled = !element || element.type !== 'image' || !studioCurrent()?.driveAlbumId;
+      }
+
+      const font = document.getElementById('studio-font');
+      const size = document.getElementById('studio-font-size');
+      const color = document.getElementById('studio-font-color');
+      const align = document.getElementById('studio-font-align');
+      if (font) font.value = element?.font || 'Cinzel';
+      if (size) size.value = element?.size || 30;
+      if (color) color.value = element?.color || '#D4AF37';
+      if (align) align.value = element?.align || 'center';
+
+      [font,size,color,align].forEach(control => {
+        if (control) control.disabled = !element || element.type !== 'text';
+      });
+    }
+
+    function studioMiniMarkup(slide) {
+      const elements = [...slide.elements].sort((a,b) => (Number(a.z)||0) - (Number(b.z)||0));
+      return `<div class="studio-mini-canvas">${
+        elements.map(element => {
+          const style = `left:${element.x}%;top:${element.y}%;width:${element.w}%;height:${element.h}%;z-index:${element.z||1}`;
+          if (element.type === 'image') {
+            return `<div class="studio-mini-object" style="${style}">${studioImageSource(element) ? `<img src="${studioEscape(studioImageSource(element))}" alt="">` : ''}</div>`;
+          }
+          return `<div class="studio-mini-object" style="${style};font-family:${studioEscape(element.font||'Cinzel')};font-size:${Math.max(5,(Number(element.size)||30)*.08)}px;color:${studioEscape(element.color||'#D4AF37')};font-weight:${studioEscape(element.weight||'700')};text-align:${studioEscape(element.align||'center')};white-space:pre-wrap">${studioEscape(element.text||'')}</div>`;
+        }).join('')
+      }</div>`;
+    }
+
+    function studioRenderThumbnails() {
+      const root = document.getElementById('studio-thumbnails');
+      if (!root) return;
+      root.innerHTML = studioSlides.map((slide,index) => `
+        <div>
+          <button type="button" class="studio-thumb ${slide.id === studioSelectedId ? 'active' : ''}"
+            onclick="studioSelectSlide('${slide.id}')">${studioMiniMarkup(slide)}</button>
+          <div class="studio-thumb-name">${index+1}. ${studioEscape(slide.title || 'Sem título')}</div>
+        </div>`).join('');
+    }
+
+    function studioElementMarkup(element, editor = false) {
+      const selected = editor && element.id === studioSelectedElementId;
+      const style = `left:${element.x}%;top:${element.y}%;width:${element.w}%;height:${element.h}%;z-index:${element.z||1}`;
+      let body = '';
+
+      if (element.type === 'image') {
+        const hasImagePan = Math.abs(Number(element.imagePanX)||0) > 0.01 || Math.abs(Number(element.imagePanY)||0) > 0.01;
+        const adjustedImage = Boolean(element.adjustContent || hasImagePan);
+        const imageSrc = studioImageSource(element);
+        const imageContent = imageSrc
+          ? `<img class="studio-image-content" src="${studioEscape(imageSrc)}" alt="Imagem vinculada" style="display:block;${adjustedImage ? 'position:absolute;left:-20%;top:-20%;width:140%;height:140%;' : 'width:100%;height:100%;'}pointer-events:none;object-fit:${element.fit === 'contain' ? 'contain' : 'cover'};transform:translate(${Math.max(-18,Math.min(18,Number(element.imagePanX)||0))}%,${Math.max(-18,Math.min(18,Number(element.imagePanY)||0))}%);">`
+          : (editor
+              ? `<div style="display:flex;width:100%;height:100%;align-items:center;justify-content:center;background:rgba(231,229,228,.92);color:#57534e;font:12px sans-serif">Arquivo ${element.driveFileNumber ? '#' + element.driveFileNumber : 'não definido'}</div>`
+              : '');
+        const numberTag = editor && element.driveFileNumber
+          ? `<span style="position:absolute;left:4px;top:4px;z-index:5;padding:3px 6px;border-radius:5px;background:#17110a;color:#F4D77A;font:700 10px sans-serif;pointer-events:none">Arquivo #${element.driveFileNumber}</span>`
+          : '';
+        body = imageContent + numberTag;
+      } else {
+        body = `<div class="studio-object-text" ${editor ? `ondblclick="studioBeginTextEdit(event,'${element.id}')"` : ''}
+          style="font-family:${studioEscape(element.font||'Cinzel')};font-size:${Math.max(8,Number(element.size)||30)}px;color:${studioEscape(element.color||'#D4AF37')};font-weight:${studioEscape(element.weight||'700')};text-align:${studioEscape(element.align||'center')};width:100%;height:100%;white-space:pre-wrap;overflow-wrap:anywhere;padding:3px 5px;box-sizing:border-box">${studioEscape(element.text||'')}</div>`;
+      }
+
+      return `<div class="studio-object ${selected?'selected':''}" data-studio-object="${element.id}" style="position:absolute;box-sizing:border-box;${style}"
+        ${editor ? `onpointerdown="studioPointerDown(event,'${element.id}')" ${element.type === 'image' ? `ondblclick="studioToggleImagePan(event,'${element.id}')"` : ''}` : ''}>
+        ${body}
+        ${selected && editor ? '<span class="studio-handle nw" data-resize="nw"></span><span class="studio-handle ne" data-resize="ne"></span><span class="studio-handle sw" data-resize="sw"></span><span class="studio-handle se" data-resize="se"></span>' : ''}
+      </div>`;
+    }
+
+    function studioSlidePresentationMarkup(slide) {
+      const elements = [...(slide?.elements || [])].sort((a,b) => (Number(a.z)||0) - (Number(b.z)||0));
+      const background = slide?.background || '#0B090A';
+      return `<div class="w-full mx-auto overflow-hidden relative shadow-2xl" style="aspect-ratio:16/9;max-height:78vh;max-width:min(92vw,1400px);background:${background};background-image:radial-gradient(ellipse at 50% 115%,rgba(212,175,55,.16),transparent 58%),radial-gradient(ellipse at 50% -20%,rgba(105,30,48,.24),transparent 55%),linear-gradient(135deg,#171014 0%,#0B090A 48%,#171014 100%);border:1px solid rgba(212,175,55,.45)">
+        ${elements.map(element => studioElementMarkup(element,false)).join('')}
+      </div>`;
+    }
+
+    function studioRenderEditorStage() {
+      const root = document.getElementById('studio-editor-stage');
+      const slide = studioCurrent();
+      if (!root || !slide) return;
+
+      root.style.background = slide.background || '#0B090A';
+      root.style.backgroundImage = `
+        radial-gradient(ellipse at 50% 115%, rgba(212,175,55,.16), transparent 58%),
+        radial-gradient(ellipse at 50% -20%, rgba(105,30,48,.24), transparent 55%),
+        linear-gradient(135deg, #171014 0%, #0B090A 48%, #171014 100%)`;
+      root.style.border = '1px solid rgba(212,175,55,.45)';
+      root.innerHTML = `
+        <div class="studio-gala-background" aria-hidden="true"></div>
+        ${[...slide.elements].sort((a,b) => (Number(a.z)||0) - (Number(b.z)||0))
+          .map(element => studioElementMarkup(element,true)).join('')}
+        <div id="studio-guide-v" class="studio-guide vertical" style="left:50%"></div>
+        <div id="studio-guide-h" class="studio-guide horizontal" style="top:50%"></div>`;
+    }
+
+    // SIMULAÇÃO: usa somente contagem agregada do backend e a geometria dos slides do Estúdio.
+    // Nunca recebe fotos, nomes, votos, títulos de categorias ou vencedores reais.
+    function studioStartSimulation() {
+      if (!estaAdminAutenticado()) {
+        showToast('Entre como administrador para iniciar a simulação.', 'error');
+        return;
+      }
+      if (studioSimulationCountPending) return;
+      studioSimulationCountPending = true;
+      showToast('Contando pares de fotos sem carregar imagens ou nomes...', 'info');
+      try {
+        enviarPayloadAppsScript({ acao:'consultarContagemFotosLote', adminKey:adminKey });
+      } catch (erro) {
+        studioSimulationCountPending = false;
+        showToast(erro.message || 'Não foi possível iniciar a simulação.', 'error');
+        return;
+      }
+      if (studioSimulationCountTimeout) clearTimeout(studioSimulationCountTimeout);
+      studioSimulationCountTimeout = setTimeout(() => {
+        studioSimulationCountPending = false;
+        showToast('O servidor demorou para informar a quantidade de fotos.', 'error');
+      }, 25000);
+    }
+
+    function studioBuildSimulationSlides() {
+      const slides = [{type:'cover'}];
+      for (let i=0; i<studioSimulationPhotoPairs; i++) {
+        slides.push({type:'before', photoIndex:i+1});
+        slides.push({type:'after', photoIndex:i+1});
+      }
+      slides.push({type:'best-transition'});
+      // Reproduz a quantidade e a geometria dos slides de Melhores Momentos,
+      // mas não usa seus textos, imagens, nomes ou conteúdo.
+      studioSlides.forEach((slide,index) => slides.push({type:'studio', studioIndex:index}));
+      slides.push({type:'results-transition'});
+      const categoryCount = Math.max(1, Array.isArray(categories) ? categories.length : 0);
+      for (let i=0; i<categoryCount; i++) slides.push({type:'category', categoryIndex:i});
+      slides.push({type:'thanks'});
+      slides.push({type:'chaos'});
+      studioSimulationSlides = slides;
+      studioSimulationRevealed = {};
+      studioSimulationActive = true;
+      currentSlideIndex = 0;
+      presentationPreloadPending = false;
+      presentationRenderKey = null;
+      const view = document.getElementById('view-slides');
+      view.classList.remove('hidden');
+      view.classList.add('flex');
+      document.body.style.overflow = 'hidden';
+      renderCurrentSlide(true);
+    }
+
+    function studioRenderSimulationSlide(force=false) {
+      const slide = studioSimulationSlides[currentSlideIndex];
+      if (!slide) return;
+      const key = `studio-sim|${currentSlideIndex}|${studioSimulationSlides.length}|${JSON.stringify(studioSimulationRevealed)}`;
+      if (!force && presentationRenderKey === key) return;
+      presentationRenderKey = key;
+      const total = studioSimulationSlides.length;
+      document.getElementById('slide-counter').textContent = `Simulação · ${currentSlideIndex+1} / ${total}`;
+      document.getElementById('btn-prev-slide').disabled = currentSlideIndex === 0;
+      document.getElementById('btn-next-slide').disabled = currentSlideIndex === total-1;
+      const stage = document.getElementById('slide-stage');
+      const placeholder = (label='IMAGEM DE DEMONSTRAÇÃO') => `<div class="mx-auto flex items-center justify-center rounded-2xl border-2 border-dashed border-gold-500/50 bg-gradient-to-br from-stone-700/60 to-stone-950/90 text-gold-200 font-bold tracking-widest text-xs sm:text-sm" style="width:min(70vw,680px);height:min(55vh,440px)"><span>${label}</span></div>`;
+      const title = (eyebrow,heading,sub='') => `<div class="space-y-5 animate-reveal max-w-4xl mx-auto"><p class="text-xs sm:text-sm uppercase tracking-[.35em] text-gold-400 font-bold">${eyebrow}</p><h2 class="font-display text-3xl sm:text-5xl font-extrabold gold-gradient-text">${heading}</h2>${sub?`<p class="text-stone-300 text-base sm:text-lg">${sub}</p>`:''}</div>`;
+      if (slide.type==='cover') {
+        stage.innerHTML = `<div class="space-y-6 animate-reveal"><div class="w-24 h-24 mx-auto rounded-full bg-gradient-to-br from-gold-200 via-gold-500 to-gold-800 flex items-center justify-center text-black"><i data-lucide="sparkles" class="w-12 h-12"></i></div><p class="text-sm uppercase tracking-[.35em] text-gold-400 font-bold">Modo de validação</p><h2 class="font-display text-4xl sm:text-6xl font-extrabold gold-gradient-text">A noite de Oscar vai começar!</h2><p class="text-stone-300">Simulação estrutural · Nenhum dado real será exibido.</p><p class="text-xs text-stone-500">${studioSimulationPhotoPairs} par(es) de fotos detectado(s) · ${studioSlides.length} slide(s) de Melhores Momentos</p><button onclick="nextSlide()" class="px-8 py-4 rounded-2xl bg-gradient-to-r from-gold-300 to-gold-600 text-black font-bold">Iniciar simulação</button></div>`;
+      } else if (slide.type==='before' || slide.type==='after') {
+        stage.innerHTML = `<div class="space-y-5 animate-reveal w-full">${title('Envelope fotográfico',slide.type==='before'?'Antes':'Depois',`Par de demonstração ${slide.photoIndex} de ${studioSimulationPhotoPairs}`)}${placeholder(slide.type==='before'?'FOTO ANTES · PLACEHOLDER':'FOTO DEPOIS · PLACEHOLDER')}</div>`;
+      } else if (slide.type==='best-transition') {
+        stage.innerHTML = `<div class="space-y-6 animate-reveal">${title('Retrospectiva','MELHORES MOMENTOS','A seguir, uma prévia estrutural dos slides configurados no Estúdio.') }<div class="text-gold-300 text-5xl">✦</div></div>`;
+      } else if (slide.type==='studio') {
+        const source = studioSlides[slide.studioIndex];
+        const items = (source?.elements||[]).map(el => {
+          const kind = el.type==='image' ? 'FOTO' : 'TEXTO';
+          return `<div class="absolute flex items-center justify-center border border-dashed ${el.type==='image'?'border-gold-400/70 bg-stone-700/70':'border-stone-400/60 bg-stone-900/80'} text-[9px] font-bold tracking-widest text-stone-200" style="left:${Number(el.x)||0}%;top:${Number(el.y)||0}%;width:${Math.max(2,Number(el.w)||10)}%;height:${Math.max(2,Number(el.h)||10)}%">${kind}</div>`;
+        }).join('');
+        stage.innerHTML = `<div class="space-y-4 w-full animate-reveal"><p class="text-xs uppercase tracking-[.3em] text-gold-400 font-bold">Melhores Momentos · Slide ${slide.studioIndex+1} de ${studioSlides.length}</p><div class="relative mx-auto overflow-hidden border border-gold-500/50 bg-[#0B090A]" style="width:min(88vw,1100px);aspect-ratio:16/9;background-image:radial-gradient(ellipse at 50% 115%,rgba(212,175,55,.14),transparent 58%)">${items || '<div class="absolute inset-0 flex items-center justify-center text-stone-500 text-xs">SLIDE VAZIO</div>'}</div><p class="text-xs text-stone-500">Conteúdo oculto para preservar fotos, nomes e textos reais.</p></div>`;
+      } else if (slide.type==='results-transition') {
+        stage.innerHTML = `<div class="space-y-6 animate-reveal">${title('A apuração terminou','CHEGOU A HORA DOS RESULTADOS','A sequência abaixo usa apenas marcadores genéricos.') }<div class="text-gold-300 text-5xl">🏆</div></div>`;
+      } else if (slide.type==='category') {
+        const revealed = Boolean(studioSimulationRevealed[slide.categoryIndex]);
+        stage.innerHTML = revealed
+          ? `<div class="space-y-5 animate-reveal">${title(`Categoria ${slide.categoryIndex+1}`,'AND THE OSCAR GOES TO...','Vencedor fictício · nenhum nome ou total de votos real é consultado.')}<div class="mx-auto rounded-3xl border-2 border-gold-400/60 bg-white/5 p-8"><div class="text-5xl">🏆</div><h3 class="mt-3 font-display text-3xl sm:text-5xl gold-gradient-text">VENCEDOR(A)</h3><p class="mt-2 text-stone-400">Demonstração</p></div>${slide.categoryIndex===0?`<p class="text-gold-300 font-bold">Foto do primeiro lugar · Depois</p>${placeholder('FOTO DEPOIS · PLACEHOLDER')}`:''}</div>`
+          : `<div class="space-y-6 animate-reveal">${title(`Categoria ${slide.categoryIndex+1} de ${Math.max(1,categories.length)}`,'CATEGORIA DE DEMONSTRAÇÃO','Indicados e resultados ocultos.') }<div class="flex flex-wrap justify-center gap-3"><span class="rounded-xl border border-gold-500/30 bg-white/5 px-5 py-3 text-stone-300">INDICADO A</span><span class="rounded-xl border border-gold-500/30 bg-white/5 px-5 py-3 text-stone-300">INDICADO B</span><span class="rounded-xl border border-gold-500/30 bg-white/5 px-5 py-3 text-stone-300">INDICADO C</span></div><button onclick="studioSimulationReveal(${slide.categoryIndex})" class="px-8 py-4 rounded-2xl bg-gradient-to-r from-gold-300 to-gold-600 text-black font-bold">AND THE OSCAR GOES TO...</button></div>`;
+      } else if (slide.type==='thanks') {
+        stage.innerHTML = `<div class="space-y-6 animate-reveal">${title('Encerramento','OBRIGADO POR PARTICIPAR!','Fim da apresentação de demonstração.') }<div class="text-5xl">🥂</div></div>`;
+      } else {
+        stage.innerHTML = `<div class="space-y-6 animate-reveal">${title('Uma última coisa...','PRINT CAOS','Pós-créditos · conteúdo oculto na simulação.') }${placeholder('PRINT CAOS · PLACEHOLDER')}</div>`;
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function studioSimulationReveal(index) {
+      if (!studioSimulationActive) return;
+      studioSimulationRevealed[index] = true;
+      presentationRenderKey = null;
+      studioRenderSimulationSlide(true);
+    }
+
+    function studioRender() {
+      if (!estaAdminAutenticado()) return;
+      const slide = studioCurrent();
+      if (!slide) return;
+      studioRenderThumbnails();
+      studioRenderEditorStage();
+      studioUpdateInspector();
+
+      const name = document.getElementById('studio-slide-name');
+      if (name && document.activeElement !== name) name.value = slide.title || '';
+
+      const label = document.getElementById('studio-current-slide-label');
+      if (label) label.textContent = `Slide ${studioSlides.indexOf(slide)+1} de ${studioSlides.length}`;
+      studioUpdateFeatureStatus();
+    }
+
+    function studioBeginTextEdit(event,id) {
+      event.stopPropagation();
+      if (!estaAdminAutenticado()) return;
+      studioSelectedElementId = id;
+      const text = event.currentTarget;
+      text.contentEditable = 'true';
+      text.focus();
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      text.onpointerdown = e => e.stopPropagation();
+      text.oninput = () => {
+        const element = studioSelectedElement();
+        if (element) element.text = text.innerText;
+      };
+      text.onblur = () => {
+        const element = studioSelectedElement();
+        if (!element) return;
+        element.text = text.innerText;
+        text.contentEditable = 'false';
+        studioCommitChange();
+      };
+    }
+
+    function studioToggleImagePan(event,id) {
+      event.preventDefault();
+      event.stopPropagation();
+      const element = studioCurrent()?.elements.find(item => item.id === id);
+      if (!element || element.type !== 'image') return;
+      element.adjustContent = !element.adjustContent;
+      studioSelectedElementId = id;
+      showToast(element.adjustContent ? 'Ajuste de conteúdo ativado: arraste a foto dentro da moldura.' : 'Ajuste de conteúdo encerrado.', 'info');
+      studioRender();
+    }
+
+    function studioPointerDown(event,id) {
+      if (!estaAdminAutenticado() || event.target.closest('[contenteditable="true"]')) return;
+
+      // O texto também inicia o arraste da caixa. Não cancelamos o evento
+      // padrão nesse caso para preservar o dblclick usado para edição inline.
+      // A seleção de texto continua desativada pelo CSS (user-select:none).
+      const startedOnText = !!event.target.closest('.studio-object-text') &&
+        !event.target.closest('[data-resize]');
+      if (!startedOnText) event.preventDefault();
+
+      studioSelectedElementId = id;
+      const stage = document.getElementById('studio-editor-stage');
+      const element = studioSelectedElement();
+      if (!element || !stage) return;
+
+      const rect = stage.getBoundingClientRect();
+      const resizeHandle = event.target.closest('[data-resize]');
+      studioPointerState = {
+        id, mode:element.type === 'image' && element.adjustContent && !resizeHandle ? 'pan' : (resizeHandle ? 'resize' : 'move'),
+        handle:resizeHandle?.dataset.resize || 'se',
+        startX:event.clientX, startY:event.clientY, rect,
+        moved:false,
+        original:{x:element.x,y:element.y,w:element.w,h:element.h,imagePanX:Number(element.imagePanX)||0,imagePanY:Number(element.imagePanY)||0}
+      };
+
+      // Atualiza seleção sem reconstruir o palco (reconstruí-lo aqui
+      // cancelava o duplo clique e impedia a edição inline).
+      document.querySelectorAll('#studio-editor-stage .studio-object').forEach(node => {
+        const isSelected = node.dataset.studioObject === id;
+        node.classList.toggle('selected', isSelected);
+        node.querySelectorAll('.studio-handle').forEach(handle => handle.remove());
+        if (isSelected) {
+          node.insertAdjacentHTML('beforeend',
+            '<span class="studio-handle nw" data-resize="nw"></span>' +
+            '<span class="studio-handle ne" data-resize="ne"></span>' +
+            '<span class="studio-handle sw" data-resize="sw"></span>' +
+            '<span class="studio-handle se" data-resize="se"></span>');
+        }
+      });
+
+      studioUpdateInspector();
+      window.addEventListener('pointermove',studioPointerMove);
+      window.addEventListener('pointerup',studioPointerUp,{once:true});
+    }
+
+    function studioPointerMove(event) {
+      if (!studioPointerState) return;
+      const state = studioPointerState;
+      const element = studioCurrent()?.elements.find(item => item.id === state.id);
+      if (!element) return;
+
+      const pixelDistance = Math.hypot(event.clientX-state.startX, event.clientY-state.startY);
+      if (pixelDistance > 3) state.moved = true;
+      const dx = (event.clientX-state.startX)/state.rect.width*100;
+      const dy = (event.clientY-state.startY)/state.rect.height*100;
+      const original = state.original;
+
+      if (state.mode === 'pan') {
+        element.imagePanX = Math.max(-18,Math.min(18,original.imagePanX + dx * 0.55));
+        element.imagePanY = Math.max(-18,Math.min(18,original.imagePanY + dy * 0.55));
+      } else if (state.mode === 'move') {
+        element.x = Math.max(0,Math.min(100-element.w,original.x+dx));
+        element.y = Math.max(0,Math.min(100-element.h,original.y+dy));
+      } else {
+        const handle = state.handle;
+        if (handle.includes('e')) element.w = Math.max(2,Math.min(100-original.x,original.w+dx));
+        if (handle.includes('s')) element.h = Math.max(2,Math.min(100-original.y,original.h+dy));
+        if (handle.includes('w')) {
+          const width = Math.max(2,original.w-dx);
+          element.x = original.x+original.w-width;
+          element.w = width;
+        }
+        if (handle.includes('n')) {
+          const height = Math.max(2,original.h-dy);
+          element.y = original.y+original.h-height;
+          element.h = height;
+        }
+      }
+
+      const object = document.querySelector(`#studio-editor-stage [data-studio-object="${state.id}"]`);
+      if (object) {
+        object.style.left = element.x+'%';
+        object.style.top = element.y+'%';
+        object.style.width = element.w+'%';
+        object.style.height = element.h+'%';
+        const image = object.querySelector('.studio-image-content');
+        if (image && state.mode === 'pan') image.style.transform = `translate(${element.imagePanX}%,${element.imagePanY}%)`;
+      }
+
+      const guideV = document.getElementById('studio-guide-v');
+      const guideH = document.getElementById('studio-guide-h');
+      if (guideV) guideV.style.display = Math.abs(element.x+element.w/2-50)<1.5 ? 'block':'none';
+      if (guideH) guideH.style.display = Math.abs(element.y+element.h/2-50)<1.5 ? 'block':'none';
+
+      [['x',element.x],['y',element.y],['w',element.w],['h',element.h]].forEach(([key,value]) => {
+        const input = document.getElementById('studio-prop-'+key);
+        if (input) input.value = Math.round(value);
+      });
+    }
+
+    function studioPointerUp() {
+      window.removeEventListener('pointermove',studioPointerMove);
+      if (!studioPointerState) return;
+      const moved = studioPointerState.moved;
+      studioPointerState = null;
+      const guideV = document.getElementById('studio-guide-v');
+      const guideH = document.getElementById('studio-guide-h');
+      if (guideV) guideV.style.display = 'none';
+      if (guideH) guideH.style.display = 'none';
+
+      // Um clique simples seleciona o objeto; só um arraste salva e redesenha.
+      // Evita substituir o nó de texto entre os dois cliques do dblclick.
+      if (moved) {
+        studioCommitChange();
+      } else {
+        studioSave();
+        studioUpdateInspector();
+      }
+    }
+
+    // Carrega o rascunho local sem alterar a apresentação enquanto não houver
+    // uma ação do administrador no Estúdio.
+    studioLoad();
+
   </script>
 </body>
 </html>
