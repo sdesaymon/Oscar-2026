@@ -662,6 +662,7 @@
         </div>
         <div class="flex items-center gap-2">
           <span id="studio-save-status" class="studio-status">Aguardando conexão segura com a nuvem</span>
+          <button type="button" class="studio-btn" onclick="studioSolicitarCarregamentoNuvem()">Sincronizar nuvem</button>
           <button type="button" class="studio-btn gold" onclick="studioSalvarNuvemAgora()">Salvar agora</button>
         </div>
       </div>
@@ -1391,6 +1392,7 @@
       // Respostas de sincronização do Estúdio Visual na nuvem.
       if (resposta.estudioNuvem === true) {
         studioCloudLoadPending = false;
+        if (studioCloudLoadTimeout) { clearTimeout(studioCloudLoadTimeout); studioCloudLoadTimeout = null; }
         if (!resposta.sucesso) {
           studioCloudReady = false;
           const status = document.getElementById('studio-save-status');
@@ -1421,6 +1423,7 @@
       }
       if (resposta.estudioNuvemSalvo === true) {
         studioCloudSaveInFlight = false;
+        if (studioCloudSaveTimeout) { clearTimeout(studioCloudSaveTimeout); studioCloudSaveTimeout = null; }
         if (resposta.sucesso) {
           const status = document.getElementById('studio-save-status');
           if (status) status.textContent = 'Salvo com segurança no Google Drive';
@@ -1431,6 +1434,29 @@
           if (status) status.textContent = 'Falha ao salvar na nuvem — não feche esta página';
           showToast(resposta.mensagem || 'Falha ao salvar na nuvem.', 'error');
         }
+        return;
+      }
+
+      // Se o servidor publicado ainda não reconhecer as ações da nuvem, informar
+      // explicitamente em vez de deixar o Studio aparentar que está sincronizando.
+      if (studioCloudLoadPending && resposta.estudioNuvem !== true) {
+        studioCloudLoadPending = false;
+        if (studioCloudLoadTimeout) { clearTimeout(studioCloudLoadTimeout); studioCloudLoadTimeout = null; }
+        studioCloudReady = false;
+        const status = document.getElementById('studio-save-status');
+        if (status) status.textContent = 'Servidor desatualizado ou sem acesso à nuvem';
+        showToast(resposta.mensagem || resposta.erro || 'O Apps Script não reconheceu a consulta do Estúdio na nuvem. Publique a versão atualizada do Apps Script.', 'error');
+        return;
+      }
+      if (studioCloudSaveInFlight && resposta.estudioNuvemSalvo !== true &&
+          resposta.estudioNuvem !== true && resposta.retrospectivaAlbuns !== true &&
+          resposta.retrospectivaAlbumFotos !== true && resposta.retrospectivaImagem !== true) {
+        studioCloudSaveInFlight = false;
+        if (studioCloudSaveTimeout) { clearTimeout(studioCloudSaveTimeout); studioCloudSaveTimeout = null; }
+        studioCloudSavePending = true;
+        const status = document.getElementById('studio-save-status');
+        if (status) status.textContent = 'Servidor não confirmou o salvamento — não feche a página';
+        showToast(resposta.mensagem || resposta.erro || 'O Apps Script não confirmou o salvamento na nuvem. Verifique a implantação.', 'error');
         return;
       }
 
@@ -3506,9 +3532,10 @@
     // Não acessa serverResults, serverVoters, presentationPhotos,
     // presentationChaosPrints, nem endpoints de fotos/resultados.
     // =========================================================================
-    const STUDIO_STORAGE_KEY = 'oscar2026_studio_draft_v2'; // legado: mantido apenas para compatibilidade temporária
     let studioCloudReady = false;
     let studioCloudLoadPending = false;
+    let studioCloudLoadTimeout = null;
+    let studioCloudSaveTimeout = null;
     let studioCloudSaveTimer = null;
     let studioCloudSavePending = false;
     let studioCloudSaveInFlight = false;
@@ -3612,7 +3639,22 @@
       studioCloudLoadPending = true;
       const status = document.getElementById('studio-save-status');
       if (status) status.textContent = 'Consultando cópia segura na nuvem…';
-      enviarPayloadAppsScript({ acao:'consultarEstudioNuvem', adminKey:adminKey });
+      try {
+        enviarPayloadAppsScript({ acao:'consultarEstudioNuvem', adminKey:adminKey });
+        if (studioCloudLoadTimeout) clearTimeout(studioCloudLoadTimeout);
+        studioCloudLoadTimeout = setTimeout(() => {
+          studioCloudLoadPending = false;
+          studioCloudReady = false;
+          const atual = document.getElementById('studio-save-status');
+          if (atual) atual.textContent = 'Sem resposta do servidor — tente sincronizar novamente';
+          showToast('O Google Apps Script não respondeu à recuperação do Estúdio. Confirme se a versão atualizada foi implantada.', 'error');
+        }, 30000);
+      } catch (erro) {
+        studioCloudLoadPending = false;
+        studioCloudReady = false;
+        if (status) status.textContent = 'Falha ao conectar com o armazenamento na nuvem';
+        showToast(erro.message || 'Não foi possível consultar o Estúdio na nuvem.', 'error');
+      }
     }
 
     function studioAgendarSalvamentoNuvem() {
@@ -3632,6 +3674,15 @@
       studioCloudLastSaved = JSON.stringify(rascunho);
       try {
         enviarPayloadAppsScript({ acao:'salvarEstudioNuvem', adminKey:adminKey, rascunho:rascunho });
+        if (studioCloudSaveTimeout) clearTimeout(studioCloudSaveTimeout);
+        studioCloudSaveTimeout = setTimeout(() => {
+          if (!studioCloudSaveInFlight) return;
+          studioCloudSaveInFlight = false;
+          studioCloudSavePending = true;
+          const status = document.getElementById('studio-save-status');
+          if (status) status.textContent = 'Sem confirmação do Drive — não feche a página';
+          showToast('O salvamento foi enviado, mas o servidor não confirmou. Clique em “Salvar agora” para tentar novamente.', 'error');
+        }, 30000);
       } catch (erro) {
         studioCloudSaveInFlight = false;
         studioCloudSavePending = true;
@@ -4603,8 +4654,8 @@
       }
     }
 
-    // Carrega o rascunho local sem alterar a apresentação enquanto não houver
-    // uma ação do administrador no Estúdio.
+    // Inicializa somente com o backup incorporado. Após autenticação, a cópia
+    // oficial é sempre consultada no Google Drive; não recupera slides do localStorage.
     studioLoad();
 
   </script>
