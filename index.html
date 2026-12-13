@@ -1392,7 +1392,13 @@
           (request?.acao !== 'consultarFoto' || resposta.fotoParticipante !== request.nome)) return;
       if (resposta.participantesFotos && !resposta.apresentacaoFotosLote && request?.acao !== 'listarFotos') return;
       // O servidor não ecoa o token. Descarte mensagens de frames já removidos.
-      if (mediaActions.has(request?.acao) && event.source) {
+      if (mediaActions.has(request?.acao)) {
+        if (resposta.sucesso === true) {
+          if (request.acao === 'consultarFotosLote' && !resposta.apresentacaoFotosLote) return;
+          if (request.acao === 'consultarPrintsCaosLote' && !resposta.apresentacaoPrintsCaosLote) return;
+          if (request.acao === 'listarFotos' && !Array.isArray(resposta.participantesFotos)) return;
+          if (request.acao === 'consultarFoto' && resposta.fotoParticipante !== request.nome) return;
+        }
         const current = document.getElementById('oscar-voto-frame')?.contentWindow;
         let source = event.source;
         while (source && source !== current && source !== window && source !== source.parent) source = source.parent;
@@ -1402,7 +1408,7 @@
 
       if (typeof resposta.sucesso !== 'boolean') {
         receiveMedia(request, {});
-        console.error('Formato de resposta inesperado do Apps Script:', resposta);
+        console.error('Formato de resposta inesperado do Apps Script.');
         showToast('O servidor respondeu em um formato não reconhecido.', 'error');
         return;
       }
@@ -3029,6 +3035,7 @@
     }
 
     function openSlides(onlyPhotos = false) {
+      if (presentationPreloadPending || studioSimulationActive) return;
       if (!estaAdminAutenticado()) {
         showToast('A apresentação é exclusiva do administrador.', 'error');
         adminAccessAction();
