@@ -202,10 +202,6 @@
           <i data-lucide="presentation" class="w-4 h-4"></i>
           <span>Slides 🏆</span>
         </button>
-        <button onclick="openSlides(true)" id="tab-photos" class="admin-only hidden tab-btn flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold text-gold-300 hover:bg-gold-500/20 border border-gold-500/30 transition">
-          <i data-lucide="images" class="w-4 h-4"></i>
-          <span>Só fotos</span>
-        </button>
         <button onclick="switchTab('studio')" id="tab-studio" class="admin-only hidden tab-btn flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium text-stone-300 hover:text-white transition">
           <i data-lucide="layout-template" class="w-4 h-4"></i>
           <span>Estúdio</span>
@@ -805,13 +801,13 @@
     <div class="fixed inset-0 pointer-events-none" style="background: radial-gradient(circle at 50% 15%, rgba(160, 20, 40, 0.32) 0%, transparent 60%), radial-gradient(circle at 50% 85%, rgba(212, 175, 55, 0.12) 0%, transparent 50%);"></div>
 
     <!-- Barra Superior do Slide -->
-    <div class="slide-topbar relative z-10 flex items-center justify-between pl-4 sm:pl-8 pr-28 gap-2 py-4 border-b border-gold-500/20 bg-black/50 backdrop-blur-md">
+    <div class="slide-topbar relative z-10 flex items-center justify-between px-4 sm:px-8 py-4 border-b border-gold-500/20 bg-black/50 backdrop-blur-md">
       <div class="flex items-center gap-3">
         <i data-lucide="trophy" class="w-5 h-5 text-gold-400"></i>
-        <span class="hidden sm:inline font-display text-sm sm:text-base font-bold gold-gradient-text tracking-wider">OSCAR DA CASA DO MARCOS</span>
+        <span class="font-display text-sm sm:text-base font-bold gold-gradient-text tracking-wider">OSCAR DA CASA DO MARCOS</span>
       </div>
       <div class="flex items-center gap-3">
-        <span id="slide-counter" class="whitespace-nowrap text-xs sm:text-sm font-semibold text-gold-300 bg-gold-500/10 border border-gold-500/30 px-3 py-1 rounded-full">
+        <span id="slide-counter" class="text-xs sm:text-sm font-semibold text-gold-300 bg-gold-500/10 border border-gold-500/30 px-3 py-1 rounded-full">
           Slide 1 / 12
         </span>
       </div>
@@ -824,16 +820,16 @@
 
     <!-- Barra Inferior de Controles do Apresentador -->
     <div class="relative z-10 px-4 sm:px-8 py-4 border-t border-gold-500/20 bg-black/60 backdrop-blur-md flex items-center justify-between gap-4">
-      <button onclick="prevSlide()" id="btn-prev-slide" aria-label="Anterior" class="px-4 sm:px-6 py-3 rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-30 disabled:pointer-events-none text-white text-sm font-semibold flex items-center gap-2 transition">
+      <button onclick="prevSlide()" id="btn-prev-slide" class="px-4 sm:px-6 py-3 rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-30 disabled:pointer-events-none text-white text-sm font-semibold flex items-center gap-2 transition">
         <i data-lucide="arrow-left" class="w-4 h-4"></i>
         <span class="hidden sm:inline">Anterior</span>
       </button>
 
       <div class="text-xs text-stone-400 hidden md:block">
-        Dica: Use as setas <kbd class="px-1.5 py-0.5 bg-white/10 rounded text-stone-200">←</kbd> <kbd class="px-1.5 py-0.5 bg-white/10 rounded text-stone-200">→</kbd> <span id="reveal-hint">ou <kbd class="px-1.5 py-0.5 bg-white/10 rounded text-stone-200">Espaço</kbd> para revelar</span>
+        Dica: Use as setas <kbd class="px-1.5 py-0.5 bg-white/10 rounded text-stone-200">←</kbd> <kbd class="px-1.5 py-0.5 bg-white/10 rounded text-stone-200">→</kbd> ou <kbd class="px-1.5 py-0.5 bg-white/10 rounded text-stone-200">Espaço</kbd> para revelar
       </div>
 
-      <button onclick="nextSlide()" id="btn-next-slide" aria-label="Próximo" class="px-4 sm:px-6 py-3 rounded-xl bg-gradient-to-r from-gold-500 to-gold-600 hover:from-gold-400 hover:to-gold-500 disabled:opacity-30 disabled:pointer-events-none text-black text-sm font-bold flex items-center gap-2 transition shadow-lg">
+      <button onclick="nextSlide()" id="btn-next-slide" class="px-4 sm:px-6 py-3 rounded-xl bg-gradient-to-r from-gold-500 to-gold-600 hover:from-gold-400 hover:to-gold-500 disabled:opacity-30 disabled:pointer-events-none text-black text-sm font-bold flex items-center gap-2 transition shadow-lg">
         <span class="hidden sm:inline">Próximo</span>
         <i data-lucide="arrow-right" class="w-4 h-4"></i>
       </button>
@@ -916,7 +912,7 @@
 
     // Fila de envios para o iframe único (evita que uma requisição cancele a anterior)
     const filaRequisicoesIframe = [];
-    let requestInFlight = null;
+    let iframeOcupado = false;
     let timerSegurancaIframe = null;
 
     // Estado da Aplicação
@@ -949,11 +945,11 @@
     let timeoutConsultaNomesParticipantes = null;
     let consultaParticipacaoPendente = false;
     let timeoutConsultaParticipacao = null;
-    const mediaActions = new Set(['consultarFotosLote', 'listarFotos', 'consultarFoto', 'consultarPrintsCaosLote']);
-    let pendingNames = [];
-    let photoPairs = [];
-    let photosOnly = false;
-    let presentationTimeout = null;
+    let serverPhotoParticipants = [];
+    let presentationPhotos = {};
+    let consultaListaFotosPendente = false;
+    let consultaFotoPendente = null;
+    let timeoutConsultaFotos = null;
     // Estado isolado do pré-carregamento da apresentação.
     let presentationPreloadPending = false;
     let presentationPreloadErrors = [];
@@ -1067,10 +1063,20 @@
       adminKey = '';
       sessionStorage.removeItem(ADMIN_SESSION_KEY);
       serverResults = {};
-      exitSlides();
+      serverPhotoParticipants = [];
+      presentationPhotos = {};
+      consultaListaFotosPendente = false;
+      consultaFotoPendente = null;
       updateBadgesAndResults();
       document.querySelectorAll('.admin-only').forEach(el => el.classList.add('hidden'));
       atualizarBotaoAdmin(false);
+
+      const slides = document.getElementById('view-slides');
+      if (slides) {
+        slides.classList.add('hidden');
+        slides.classList.remove('flex');
+      }
+      document.body.style.overflow = '';
 
       ['edit', 'results', 'studio'].forEach(nome => {
         const view = document.getElementById(`view-${nome}`);
@@ -1380,35 +1386,16 @@
         return;
       }
 
-      const request = requestInFlight;
+      // Libera a fila do iframe para processar a próxima requisição pendente
+      liberarFilaIframe();
+
       let resposta = dados.dados || {};
       if (resposta.tipo === 'oscar-voto-resposta' && resposta.dados) {
         resposta = resposta.dados;
       }
 
-      if (resposta.apresentacaoFotosLote && request?.acao !== 'consultarFotosLote') return;
-      if (resposta.apresentacaoPrintsCaosLote && request?.acao !== 'consultarPrintsCaosLote') return;
-      if (resposta.fotoParticipante != null &&
-          (request?.acao !== 'consultarFoto' || resposta.fotoParticipante !== request.nome)) return;
-      if (resposta.participantesFotos && !resposta.apresentacaoFotosLote && request?.acao !== 'listarFotos') return;
-      // O servidor não ecoa o token. Descarte mensagens de frames já removidos.
-      if (mediaActions.has(request?.acao)) {
-        if (resposta.sucesso === true) {
-          if (request.acao === 'consultarFotosLote' && !resposta.apresentacaoFotosLote) return;
-          if (request.acao === 'consultarPrintsCaosLote' && !resposta.apresentacaoPrintsCaosLote) return;
-          if (request.acao === 'listarFotos' && !Array.isArray(resposta.participantesFotos)) return;
-          if (request.acao === 'consultarFoto' && resposta.fotoParticipante !== request.nome) return;
-        }
-        const current = document.getElementById('oscar-voto-frame')?.contentWindow;
-        let source = event.source;
-        while (source && source !== current && source !== window && source !== source.parent) source = source.parent;
-        if (source !== current) return;
-      }
-      liberarFilaIframe();
-
       if (typeof resposta.sucesso !== 'boolean') {
-        receiveMedia(request, {});
-        console.error('Formato de resposta inesperado do Apps Script.');
+        console.error('Formato de resposta inesperado do Apps Script:', resposta);
         showToast('O servidor respondeu em um formato não reconhecido.', 'error');
         return;
       }
@@ -1463,7 +1450,7 @@
 
       // Se o servidor publicado ainda não reconhecer as ações da nuvem, informar
       // explicitamente em vez de deixar o Studio aparentar que está sincronizando.
-      if (request?.acao === 'consultarEstudioNuvem' && studioCloudLoadPending && resposta.estudioNuvem !== true) {
+      if (studioCloudLoadPending && resposta.estudioNuvem !== true) {
         studioCloudLoadPending = false;
         if (studioCloudLoadTimeout) { clearTimeout(studioCloudLoadTimeout); studioCloudLoadTimeout = null; }
         studioCloudReady = false;
@@ -1472,7 +1459,7 @@
         showToast(resposta.mensagem || resposta.erro || 'O Apps Script não reconheceu a consulta do Estúdio na nuvem. Publique a versão atualizada do Apps Script.', 'error');
         return;
       }
-      if (request?.acao === 'salvarEstudioNuvem' && studioCloudSaveInFlight && resposta.estudioNuvemSalvo !== true &&
+      if (studioCloudSaveInFlight && resposta.estudioNuvemSalvo !== true &&
           resposta.estudioNuvem !== true && resposta.retrospectivaAlbuns !== true &&
           resposta.retrospectivaAlbumFotos !== true && resposta.retrospectivaImagem !== true) {
         studioCloudSaveInFlight = false;
@@ -1534,6 +1521,20 @@
         return;
       }
 
+      // Resposta do lote de Prints do Caos, consultado apenas pelo administrador.
+      if (resposta.apresentacaoPrintsCaosLote === true) {
+        presentationChaosPreloadDone = true;
+        if (!resposta.sucesso || !Array.isArray(resposta.prints)) {
+          presentationPreloadErrors.push(resposta.mensagem || 'Não foi possível carregar os Prints do Caos.');
+          presentationChaosPrints = [];
+        } else {
+          presentationChaosPrints = resposta.prints
+            .filter(item => item && typeof item.imagem === 'string' && item.imagem.startsWith('data:image/'));
+        }
+        verificarPreloadMidiasApresentacao();
+        return;
+      }
+
       // Bloqueio do servidor em uma operação restrita
       if (!resposta.sucesso && resposta.erro === 'Acesso negado: administrador não autenticado.' &&
           resposta.autenticacaoAdmin !== true) {
@@ -1547,12 +1548,14 @@
           if (timeoutConsultaResultados) clearTimeout(timeoutConsultaResultados);
           timeoutConsultaResultados = null;
         }
+        consultaListaFotosPendente = false;
+        consultaFotoPendente = null;
+        if (timeoutConsultaFotos) clearTimeout(timeoutConsultaFotos);
+        timeoutConsultaFotos = null;
         desativarModoAdmin(false);
         showToast(resposta.erro, 'error');
         return;
       }
-
-      if (receiveMedia(request, resposta)) return;
 
       // Resposta de validação de senha ou restauração da sessão administrativa.
       if (resposta.autenticacaoAdmin === true && adminLoginPending) {
@@ -1572,6 +1575,7 @@
             'success'
           );
           consultarResultadosServidor(true);
+          consultarListaFotosServidor(true);
           studioSolicitarCarregamentoNuvem();
         } else {
           adminKey = '';
@@ -1615,6 +1619,9 @@
         if (serverVoters.length > 0) {
           serverVoters = serverVoters.filter(nome => MEMBERS.includes(nome));
         }
+        if (serverPhotoParticipants.length > 0) {
+          serverPhotoParticipants = serverPhotoParticipants.filter(nome => MEMBERS.includes(nome));
+        }
 
         populateVoterDropdown();
         renderVoteCategories();
@@ -1627,8 +1634,26 @@
           consultarParticipacaoServidor(true);
           if (estaAdminAutenticado()) {
             consultarResultadosServidor(true);
+            consultarListaFotosServidor(true);
           }
         }
+        return;
+      }
+
+      // Lista administrativa dos participantes com par completo de fotos.
+      if (consultaListaFotosPendente && Array.isArray(resposta.participantesFotos)) {
+        consultaListaFotosPendente = false;
+        if (timeoutConsultaFotos) { clearTimeout(timeoutConsultaFotos); timeoutConsultaFotos = null; }
+        if (!resposta.sucesso) {
+          presentationPreloadErrors.push(resposta.mensagem || 'Não foi possível consultar a lista de fotos.');
+          concluirPreloadFotosSemDados();
+          return;
+        }
+        serverPhotoParticipants = participantesCarregados
+          ? resposta.participantesFotos.filter(nome => MEMBERS.includes(nome))
+          : resposta.participantesFotos.map(nome => String(nome || '').trim()).filter(Boolean);
+        presentationPhotos = {};
+
         return;
       }
 
@@ -1642,6 +1667,37 @@
         }
         studioSimulationPhotoPairs = Math.max(0, Math.floor(Number(resposta.totalPares)));
         studioBuildSimulationSlides();
+        return;
+      }
+
+      // Resposta do lote de fotos da apresentação.
+      if (resposta.apresentacaoFotosLote === true) {
+        if (!resposta.sucesso || !resposta.fotos || typeof resposta.fotos !== 'object') {
+          presentationPreloadErrors.push(resposta.mensagem || 'Não foi possível pré-carregar todas as fotos.');
+        } else {
+          presentationPhotos = resposta.fotos;
+          const nomesRecebidos = Array.isArray(resposta.participantesFotos)
+            ? resposta.participantesFotos
+            : Object.keys(resposta.fotos);
+          serverPhotoParticipants = participantesCarregados
+            ? nomesRecebidos.filter(nome => MEMBERS.includes(nome))
+            : nomesRecebidos.map(nome => String(nome || '').trim()).filter(Boolean);
+        }
+        presentationPhotosPreloadDone = true;
+        verificarPreloadMidiasApresentacao();
+        return;
+      }
+
+      // Compatibilidade com a consulta individual antiga, caso seja usada em outro fluxo.
+      if (consultaFotoPendente && resposta.fotoParticipante === consultaFotoPendente) {
+        const nomeFoto = consultaFotoPendente;
+        consultaFotoPendente = null;
+        if (timeoutConsultaFotos) { clearTimeout(timeoutConsultaFotos); timeoutConsultaFotos = null; }
+        if (!resposta.sucesso || !resposta.antes || !resposta.depois) {
+          showToast(resposta.mensagem || `Não foi possível carregar as fotos de ${nomeFoto}.`, 'error');
+          return;
+        }
+        presentationPhotos[nomeFoto] = { antes: resposta.antes, depois: resposta.depois };
         return;
       }
 
@@ -1813,18 +1869,18 @@
         clearTimeout(timerSegurancaIframe);
         timerSegurancaIframe = null;
       }
-      requestInFlight = null;
+      iframeOcupado = false;
       processarProximaRequisicaoIframe();
     }
 
     function processarProximaRequisicaoIframe() {
-      if (requestInFlight || filaRequisicoesIframe.length === 0) return;
+      if (iframeOcupado || filaRequisicoesIframe.length === 0) return;
 
       const frame = document.getElementById('oscar-voto-frame');
       if (!frame) return;
 
+      iframeOcupado = true;
       const payload = filaRequisicoesIframe.shift();
-      requestInFlight = payload;
 
       const formulario = document.createElement('form');
       formulario.method = 'POST';
@@ -1838,26 +1894,17 @@
       formulario.appendChild(campo);
 
       document.body.appendChild(formulario);
-      try {
-        formulario.submit();
-      } catch (error) {
-        formulario.remove();
-        liberarFilaIframe();
-        throw error;
-      }
+      formulario.submit();
 
       window.setTimeout(function() {
         if (formulario.parentNode) formulario.parentNode.removeChild(formulario);
       }, 30000);
 
-      // O prazo do lote começa no envio. Trocar a página do iframe antes
-      // da resposta interrompe a transferência das imagens.
-      const media = mediaActions.has(payload.acao);
-      timerSegurancaIframe = window.setTimeout(() => {
-        if (media) frame.replaceWith(frame.cloneNode(false));
-        liberarFilaIframe();
-        if (media) receiveMedia(payload, {});
-      }, media ? 45000 : 15000);
+      // Segurança caso o servidor não responda a uma requisição específica
+      timerSegurancaIframe = window.setTimeout(function() {
+        iframeOcupado = false;
+        processarProximaRequisicaoIframe();
+      }, 15000);
     }
 
     // Envia uma solicitação ao Apps Script usando a fila segura do iframe oculto.
@@ -1997,6 +2044,47 @@
         if (!silencioso) {
           showToast('A consulta demorou demais. Verifique sua conexão e tente atualizar os resultados.', 'error');
         }
+      }, 20000);
+    }
+
+    function consultarListaFotosServidor(silencioso = false) {
+      if (!estaAdminAutenticado() || consultaListaFotosPendente) return;
+      consultaListaFotosPendente = true;
+      try {
+        enviarPayloadAppsScript({ acao: 'listarFotos', adminKey: adminKey });
+      } catch (erro) {
+        consultaListaFotosPendente = false;
+        if (!silencioso) showToast(erro.message || 'Não foi possível consultar a lista de fotos.', 'error');
+        return;
+      }
+      if (timeoutConsultaFotos) clearTimeout(timeoutConsultaFotos);
+      timeoutConsultaFotos = setTimeout(() => {
+        if (!consultaListaFotosPendente) return;
+        consultaListaFotosPendente = false;
+        if (!silencioso) showToast('A consulta da lista de fotos demorou demais.', 'error');
+        if (presentationPreloadPending) {
+          presentationPreloadErrors.push('A lista de fotos não respondeu.');
+          finalizarPreloadApresentacao();
+        }
+      }, 20000);
+    }
+
+    function consultarFotoParticipanteServidor(nome) {
+      if (!estaAdminAutenticado() || !nome || consultaFotoPendente) return;
+      if (presentationPhotos[nome]) return;
+      consultaFotoPendente = nome;
+      try {
+        enviarPayloadAppsScript({ acao: 'consultarFoto', nome: nome, adminKey: adminKey });
+      } catch (erro) {
+        consultaFotoPendente = null;
+        showToast(erro.message || 'Não foi possível carregar as fotos.', 'error');
+        return;
+      }
+      if (timeoutConsultaFotos) clearTimeout(timeoutConsultaFotos);
+      timeoutConsultaFotos = setTimeout(() => {
+        if (consultaFotoPendente !== nome) return;
+        consultaFotoPendente = null;
+        showToast(`A consulta das fotos de ${nome} demorou demais.`, 'error');
       }, 20000);
     }
 
@@ -2803,7 +2891,7 @@
     // 7. MODO APRESENTAÇÃO (SLIDES EM TELA CHEIA)
     // =========================================================================
     function getPresentationPhotoCount() {
-      return photoPairs.length * 2;
+      return serverPhotoParticipants.length * 2;
     }
 
     function getExtraPhotosCount() {
@@ -2831,7 +2919,6 @@
     }
 
     function getTotalSlidesCount() {
-      if (photosOnly) return getPresentationPhotoCount();
       // Capa + Antes/Depois + mídia extra opcional + abertura + categorias
       // + encerramento + abertura pós-créditos + um slide para cada print.
       return getChaosPrintsStartIndex() + presentationChaosPrints.length;
@@ -3034,8 +3121,7 @@
       studioProcessNextPresentationImage(presentationLoadToken);
     }
 
-    function openSlides(onlyPhotos = false) {
-      if (presentationPreloadPending || studioSimulationActive) return;
+    function openSlides() {
       if (!estaAdminAutenticado()) {
         showToast('A apresentação é exclusiva do administrador.', 'error');
         adminAccessAction();
@@ -3047,14 +3133,12 @@
       presentationRenderKey = null;
       presentationPreloadPending = true;
       presentationPreloadErrors = [];
-      photosOnly = onlyPhotos;
-      document.getElementById('reveal-hint').hidden = photosOnly;
-      pendingNames = [];
-      photoPairs = [];
+      presentationPhotos = {};
+      serverPhotoParticipants = [];
       presentationChaosPrints = [];
       presentationPhotosPreloadDone = false;
-      presentationChaosPreloadDone = photosOnly;
-      presentationStudioImagesDone = photosOnly;
+      presentationChaosPreloadDone = false;
+      presentationStudioImagesDone = false;
       presentationStudioImageBatches = [];
       presentationStudioImageBatchPending = false;
       presentationStudioImageFallbackCount = 0;
@@ -3068,8 +3152,8 @@
       slidesView.classList.add('flex');
       document.body.style.overflow = 'hidden';
 
-      // A tela de preparo não entra na contagem dos pares.
-      document.getElementById('btn-fullscreen-slides').focus();
+      // A preparação ocupa o primeiro slide da apresentação. Quando os dados
+      // terminarem de carregar, esta capa permanece e as fotos vêm em seguida.
       const stage = document.getElementById('slide-stage');
       document.getElementById('slide-counter').textContent = 'Preparando apresentação...';
       document.getElementById('btn-prev-slide').disabled = true;
@@ -3080,22 +3164,23 @@
             <i data-lucide="sparkles" class="w-10 h-10"></i>
           </div>
           <p class="text-xs uppercase tracking-[0.35em] text-gold-400 font-bold">Preparando a noite de gala</p>
-          <h2 class="font-display text-2xl sm:text-4xl font-bold gold-gradient-text">${photosOnly ? 'Carregando fotos...' : 'Organizando os envelopes...'}</h2>
+          <h2 class="font-display text-2xl sm:text-4xl font-bold gold-gradient-text">Organizando os envelopes...</h2>
           <p class="text-stone-300 text-sm">Carregando...</p>
           <div class="w-12 h-12 mx-auto border-4 border-gold-500/30 border-t-gold-400 rounded-full animate-spin"></div>
         </div>`;
       lucide.createIcons();
 
+      // Enfileira imediatamente todas as consultas necessárias.
+      consultarResultadosParaApresentacao(token);
+      consultarCategoriasParaApresentacao(token);
+      consultarFotosLoteServidor();
+      consultarPrintsCaosLoteServidor();
+      studioPreparePresentationImageBatches(token);
       iniciarTimeoutPreloadApresentacao(token);
-      if (!photosOnly) {
-        consultarResultadosParaApresentacao(token);
-        consultarCategoriasParaApresentacao(token);
-      }
-      requestMedia('consultarFotosLote', token);
     }
 
     function iniciarTimeoutPreloadApresentacao(token) {
-      presentationTimeout = window.setTimeout(() => {
+      window.setTimeout(() => {
         if (token !== presentationLoadToken || !presentationPreloadPending) return;
         presentationPreloadPending = false;
         presentationPhotosPreloadDone = true;
@@ -3134,7 +3219,7 @@
         if (!consultaResultadosPendente) return;
         consultaResultadosPendente = false;
         presentationPreloadErrors.push('A consulta dos resultados demorou demais.');
-        verificarPreloadMidiasApresentacao();
+        verificarPreloadParcial();
       }, 25000);
     }
 
@@ -3155,75 +3240,42 @@
         if (!consultaCategoriasPendente) return;
         consultaCategoriasPendente = false;
         presentationPreloadErrors.push('A consulta das categorias demorou demais.');
-        verificarPreloadMidiasApresentacao();
+        verificarPreloadParcial();
       }, 25000);
     }
 
-    function completePairs({ fotos, participantesFotos }) {
-      if (!fotos || typeof fotos !== 'object' || Array.isArray(fotos)) return [];
-      const pairs = new Map();
-      for (const [key, pair] of Object.entries(fotos)) {
-        const nome = key.trim();
-        if (!nome || ![pair?.antes, pair?.depois].every(src =>
-          typeof src === 'string' && /^data:image\/[\w.+-]+;base64,[a-z\d+/]+=*$/i.test(src.trim()))) continue;
-        pairs.set(nome, { nome, antes: pair.antes.trim(), depois: pair.depois.trim() });
-      }
-      // A lista do lote determina a ordem. A lista de votantes não define o álbum.
-      const order = Array.isArray(participantesFotos)
-        ? participantesFotos.map(name => String(name).trim()) : [];
-      return [...new Set([...order, ...pairs.keys()])].map(name => pairs.get(name)).filter(Boolean);
-    }
-
-    function requestMedia(acao, presentationToken, nome) {
-      const request = { acao, adminKey, presentationToken, nome };
+    function consultarFotosLoteServidor() {
+      if (!estaAdminAutenticado()) return;
       try {
-        enviarPayloadAppsScript(request);
-      } catch {
-        receiveMedia(request, {});
+        enviarPayloadAppsScript({ acao: 'consultarFotosLote', adminKey: adminKey });
+      } catch (erro) {
+        presentationPreloadErrors.push(erro.message || 'Falha ao carregar as fotos.');
+        presentationPhotosPreloadDone = true;
+        verificarPreloadMidiasApresentacao();
+        return;
       }
+      if (timeoutConsultaFotos) clearTimeout(timeoutConsultaFotos);
+      timeoutConsultaFotos = setTimeout(() => {
+        if (!presentationPreloadPending) return;
+        presentationPreloadErrors.push('O carregamento das fotos demorou demais.');
+        presentationPhotosPreloadDone = true;
+        verificarPreloadMidiasApresentacao();
+      }, 45000);
     }
 
-    function receiveMedia(request, response) {
-      if (!mediaActions.has(request?.acao)) return false;
-      const token = request.presentationToken;
-      if (!presentationPreloadPending || token !== presentationLoadToken) return true;
+    function consultarPrintsCaosLoteServidor() {
       if (!estaAdminAutenticado()) {
-        desativarModoAdmin(false);
-        return true;
-      }
-      if (request.acao === 'consultarPrintsCaosLote') {
-        if (response.sucesso && Array.isArray(response.prints)) {
-          presentationChaosPrints = response.prints.filter(item =>
-            typeof item?.imagem === 'string' && item.imagem.startsWith('data:image/'));
-        } else presentationPreloadErrors.push('Falha ao carregar os Prints do Caos.');
         presentationChaosPreloadDone = true;
-        studioPreparePresentationImageBatches(token);
-        return true;
+        verificarPreloadMidiasApresentacao();
+        return;
       }
-
-      if (request.acao === 'consultarFotosLote') {
-        if (!response.sucesso || !response.fotos || typeof response.fotos !== 'object' || Array.isArray(response.fotos)) {
-          // Um lote grande pode exceder o prazo. Consulte cada nome autorizado uma única vez.
-          requestMedia('listarFotos', token);
-          return true;
-        }
-        photoPairs = completePairs(response);
-      } else if (request.acao === 'listarFotos') {
-        if (response.sucesso && Array.isArray(response.participantesFotos)) {
-          pendingNames = [...new Set(response.participantesFotos.map(n => String(n || '').trim()).filter(Boolean))];
-        } else presentationPreloadErrors.push('Falha ao listar as fotos.');
-      } else {
-        const [pair] = completePairs({ fotos: { [request.nome]: response } });
-        if (response.sucesso && response.fotoParticipante === request.nome && pair) photoPairs.push(pair);
-        else presentationPreloadErrors.push('Um par de fotos não está disponível.');
+      try {
+        enviarPayloadAppsScript({ acao: 'consultarPrintsCaosLote', adminKey: adminKey });
+      } catch (erro) {
+        presentationPreloadErrors.push(erro.message || 'Falha ao carregar os Prints do Caos.');
+        presentationChaosPreloadDone = true;
+        verificarPreloadMidiasApresentacao();
       }
-      if (pendingNames.length) requestMedia('consultarFoto', token, pendingNames.shift());
-      else {
-        presentationPhotosPreloadDone = true;
-        if (photosOnly) verificarPreloadMidiasApresentacao();
-        else requestMedia('consultarPrintsCaosLote', token);
-      }
-      return true;
     }
 
     function verificarPreloadMidiasApresentacao() {
@@ -3233,20 +3285,27 @@
       }
     }
 
+    function concluirPreloadFotosSemDados() {
+      if (!presentationPreloadPending) return;
+      presentationPhotosPreloadDone = true;
+      verificarPreloadMidiasApresentacao();
+    }
+
+    function verificarPreloadParcial() {
+      // Falhas em resultados/categorias não devem antecipar a conclusão das mídias.
+      // A apresentação só libera a capa quando ambos os lotes de imagens responderem.
+      if (!consultaResultadosPendente && !consultaCategoriasPendente &&
+          !consultaFotoPendente) {
+        verificarPreloadMidiasApresentacao();
+      }
+    }
+
     function finalizarPreloadApresentacao() {
       if (!presentationPreloadPending) return;
       if (!presentationPhotosPreloadDone || !presentationChaosPreloadDone ||
           !presentationStudioImagesDone) return;
       presentationPreloadPending = false;
-      clearTimeout(presentationTimeout);
-      if (photosOnly && !photoPairs.length) {
-        const message = presentationPreloadErrors.length
-          ? 'Não foi possível carregar as fotos. Tente novamente.'
-          : 'Nenhum par de fotos completo para apresentar.';
-        exitSlides();
-        showToast(message, 'info');
-        return;
-      }
+      if (timeoutConsultaFotos) { clearTimeout(timeoutConsultaFotos); timeoutConsultaFotos = null; }
       renderCurrentSlide(true);
       if (presentationPreloadErrors.length) {
         console.warn('Pré-carregamento concluído com avisos:', presentationPreloadErrors);
@@ -3255,23 +3314,6 @@
     }
 
     function exitSlides() {
-      clearTimeout(presentationTimeout);
-      photosOnly = false;
-      pendingNames = [];
-      photoPairs = [];
-      document.getElementById('slide-stage').replaceChildren();
-      document.getElementById('reveal-hint').hidden = false;
-      for (let i = filaRequisicoesIframe.length - 1; i >= 0; i--) {
-        if (filaRequisicoesIframe[i].presentationToken === presentationLoadToken &&
-            mediaActions.has(filaRequisicoesIframe[i].acao)) {
-          filaRequisicoesIframe.splice(i, 1);
-        }
-      }
-      if (mediaActions.has(requestInFlight?.acao)) {
-        const frame = document.getElementById('oscar-voto-frame');
-        frame.replaceWith(frame.cloneNode(false));
-        liberarFilaIframe();
-      }
       if (document.fullscreenElement && document.exitFullscreen) {
         document.exitFullscreen().catch(() => {});
       }
@@ -3279,7 +3321,6 @@
       const slidesContainer = document.getElementById('view-slides');
       if (slidesContainer) slidesContainer.classList.remove('slides-clean-mode');
       presentationPreloadPending = false;
-      presentationStudioCurrentTransfer = null;
       presentationStudioImageBatches = [];
       presentationStudioImageBatchPending = false;
       presentationStudioLastRequestedBatch = null;
@@ -3330,36 +3371,13 @@
     }
 
     function renderCurrentSlide(force = false) {
-      if (presentationPreloadPending) return;
+      if (presentationPreloadPending && !force) return;
       if (studioSimulationActive) {
         studioRenderSimulationSlide(force);
         return;
       }
 
-      const photoIndex = currentSlideIndex - (photosOnly ? 0 : 1);
       const fotoCount = getPresentationPhotoCount();
-      const totalSlides = getTotalSlidesCount();
-      const stage = document.getElementById('slide-stage');
-      document.getElementById('slide-counter').textContent = `Slide ${currentSlideIndex + 1} / ${totalSlides}`;
-      document.getElementById('btn-prev-slide').disabled = currentSlideIndex === 0;
-      document.getElementById('btn-next-slide').disabled = currentSlideIndex === totalSlides - 1;
-
-      if (photoIndex >= 0 && photoIndex < fotoCount) {
-        const pair = photoPairs[Math.floor(photoIndex / 2)];
-        const nome = pair.nome;
-        const etapa = photoIndex % 2 === 0 ? 'antes' : 'depois';
-        stage.innerHTML = `
-          <div class="space-y-5 animate-reveal w-full max-w-5xl">
-            <p class="text-xs sm:text-sm uppercase tracking-[0.35em] text-gold-400 font-bold">${etapa === 'antes' ? 'Antes' : 'Depois'}</p>
-            ${etapa === 'depois' ? `<h2 class="font-display text-3xl sm:text-5xl font-extrabold gold-gradient-text">${studioEscape(nome)}</h2>` : ''}
-            <img alt="${etapa === 'antes' ? 'Foto Antes' : `Foto Depois de ${studioEscape(nome)}`}" class="mx-auto max-h-[65vh] max-w-full rounded-2xl object-contain shadow-2xl border border-gold-500/30" />
-          </div>`;
-        const image = stage.querySelector('img');
-        image.onerror = () => image.replaceWith('Imagem indisponível.');
-        image.src = pair[etapa];
-        return;
-      }
-
       const extraCount = getExtraPhotosCount();
       const indiceAbertura = getAwardOpeningIndex();
       const indicePrimeiraCategoria = getFirstCategoryIndex();
@@ -3371,6 +3389,12 @@
       if (!force && presentationRenderKey === slideKey) return;
       presentationRenderKey = slideKey;
 
+      const totalSlides = getTotalSlidesCount();
+      document.getElementById('slide-counter').textContent = `Slide ${currentSlideIndex + 1} / ${totalSlides}`;
+      document.getElementById('btn-prev-slide').disabled = presentationPreloadPending || currentSlideIndex === 0;
+      document.getElementById('btn-next-slide').disabled = presentationPreloadPending || currentSlideIndex === totalSlides - 1;
+
+      const stage = document.getElementById('slide-stage');
       const totalVoters = serverVoters.length;
 
       // SLIDE 1: capa de preparação. Durante o carregamento, a navegação fica
@@ -3385,8 +3409,38 @@
             <h2 class="font-display font-bold tracking-wide text-center whitespace-nowrap" style="font-size: 2.2rem; line-height: 1.2; width: 100%; margin: 40px 0; font-family: 'Cinzel', 'Didot', 'Playfair Display', serif; background: linear-gradient(135deg, #FFE082 0%, #FFB300 50%, #C59B27 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; display: block; text-align: center; transform: scale(1.65); transform-origin: center;"> ${presentationPreloadPending ? 'Organizando os envelopes...' : 'A noite de Oscar vai começar!'}</h2>
 
 
-            <p class="text-stone-300 text-lg">${fotoCount ? 'Mas primeiro, os participantes.' : 'Vamos começar a apresentação.'}</p>
+            <p class="text-stone-300 text-lg">${presentationPreloadPending ? 'Carregando fotos, votos e categorias para uma apresentação contínua.' : 'Mas primeiro, os participantes.'}</p>
             ${presentationPreloadPending ? '<div class="w-12 h-12 mx-auto border-4 border-gold-500/30 border-t-gold-400 rounded-full animate-spin"></div>' : '<button onclick="nextSlide()" class="px-8 py-4 rounded-2xl bg-gradient-to-r from-gold-400 to-gold-600 text-black font-display font-extrabold text-base tracking-wide hover:from-gold-300 hover:to-gold-500 transition shadow-xl shadow-gold-500/25 inline-flex items-center gap-2.5">Iniciar apresentação <i data-lucide="arrow-right" class="w-5 h-5"></i></button>'}
+          </div>`;
+        lucide.createIcons();
+        return;
+      }
+
+      // SLIDES FOTOGRÁFICOS: após a capa, sempre Antes e depois Depois.
+      // A foto Antes não revela nome, identificação ou texto alternativo nominal.
+      if (currentSlideIndex >= 1 && currentSlideIndex <= fotoCount) {
+        const indiceFoto = currentSlideIndex - 1;
+        const indiceParticipante = Math.floor(indiceFoto / 2);
+        const etapa = indiceFoto % 2 === 0 ? 'antes' : 'depois';
+        const nome = serverPhotoParticipants[indiceParticipante];
+        const par = presentationPhotos[nome];
+
+        if (!nome || !par) {
+          stage.innerHTML = `
+            <div class="space-y-4 animate-reveal">
+              <p class="text-xs uppercase tracking-[0.3em] text-gold-400 font-bold">Envelope Fotográfico</p>
+              <p class="text-stone-300">Não foi possível disponibilizar este par de fotos.</p>
+            </div>`;
+          lucide.createIcons();
+          return;
+        }
+
+        const imagem = etapa === 'antes' ? par.antes : par.depois;
+        stage.innerHTML = `
+          <div class="space-y-5 animate-reveal w-full max-w-5xl">
+            <p class="text-xs sm:text-sm uppercase tracking-[0.35em] text-gold-400 font-bold">${etapa === 'antes' ? 'Antes' : 'Depois'}</p>
+            ${etapa === 'depois' ? `<h2 class="font-display text-3xl sm:text-5xl font-extrabold gold-gradient-text">${nome}</h2>` : ''}
+            <img src="${imagem}" alt="${etapa === 'antes' ? 'Foto Antes' : `Foto Depois de ${nome}`}" class="mx-auto max-h-[65vh] max-w-full rounded-2xl object-contain shadow-2xl border border-gold-500/30" />
           </div>`;
         lucide.createIcons();
         return;
@@ -3731,7 +3785,7 @@
   
     // =========================================================================
     // ESTÚDIO VISUAL — WYSIWYG ISOLADO E INTEGRADO À APRESENTAÇÃO
-    // Não acessa serverResults, serverVoters, photoPairs,
+    // Não acessa serverResults, serverVoters, presentationPhotos,
     // presentationChaosPrints, nem endpoints de fotos/resultados.
     // =========================================================================
     let studioCloudReady = false;
